@@ -41,6 +41,7 @@ import {
     assertOrganizationAccess,
     assertPermission,
     AuthorizationError,
+    can,
     type AccessContext,
 } from '@platform/permissions'
 import {
@@ -216,6 +217,7 @@ const helpdeskTicketInputSchema = z.object({
     description: z.string().trim().min(1).max(20_000),
     source: z.enum(['WHATSAPP', 'WEB', 'EMAIL', 'MANUAL', 'API']).default('MANUAL'),
     priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT', 'CRITICAL']).default('NORMAL'),
+    isConfidential: z.boolean().default(false),
 })
 const helpdeskPrioritySchema = z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT', 'CRITICAL'])
 const helpdeskSlaPolicyInputSchema = z.object({
@@ -2612,22 +2614,25 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
             authorize(context, request.params.organizationId, 'helpdesk.read')
             const now = new Date()
             const [total, overdue, statuses, priorities] = await Promise.all([
-                database.helpdeskTicket.count({ where: { organizationId: context.organizationId } }),
+                database.helpdeskTicket.count({
+                    where: { organizationId: context.organizationId, ...confidentialTicketScope(context) },
+                }),
                 database.helpdeskTicket.count({
                     where: {
                         organizationId: context.organizationId,
                         status: { notIn: ['RESOLVED', 'CLOSED', 'CANCELLED'] },
                         resolutionDueAt: { lt: now },
+                        ...confidentialTicketScope(context),
                     },
                 }),
                 database.helpdeskTicket.groupBy({
                     by: ['status'],
-                    where: { organizationId: context.organizationId },
+                    where: { organizationId: context.organizationId, ...confidentialTicketScope(context) },
                     _count: { _all: true },
                 }),
                 database.helpdeskTicket.groupBy({
                     by: ['priority'],
-                    where: { organizationId: context.organizationId },
+                    where: { organizationId: context.organizationId, ...confidentialTicketScope(context) },
                     _count: { _all: true },
                 }),
             ])
@@ -2650,6 +2655,7 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
             const tickets = await database.helpdeskTicket.findMany({
                 where: {
                     organizationId: context.organizationId,
+                    ...confidentialTicketScope(context),
                     ...(query.from || query.to
                         ? {
                               createdAt: {
@@ -2725,6 +2731,7 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
             return database.helpdeskTicket.findMany({
                 where: {
                     organizationId: context.organizationId,
+                    ...confidentialTicketScope(context),
                     ...(query.status ? { status: query.status } : {}),
                     ...(query.priority ? { priority: query.priority } : {}),
                 },
@@ -2828,6 +2835,7 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
                         description: input.description,
                         source: input.source,
                         priority: input.priority,
+                        isConfidential: input.isConfidential,
                         firstResponseDueAt: slaPolicy
                             ? new Date(now.getTime() + slaPolicy.firstResponseMinutes * 60_000)
                             : null,
@@ -2860,7 +2868,11 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
             const context = requireTenant(request)
             authorize(context, request.params.organizationId, 'helpdesk.read')
             const ticket = await database.helpdeskTicket.findFirst({
-                where: { id: request.params.ticketId, organizationId: context.organizationId },
+                where: {
+                    id: request.params.ticketId,
+                    organizationId: context.organizationId,
+                    ...confidentialTicketScope(context),
+                },
                 include: {
                     department: true,
                     category: true,
@@ -2891,7 +2903,11 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
                 input.assignedAgentId !== undefined ? 'helpdesk.assign' : 'helpdesk.manage'
             )
             const existing = await database.helpdeskTicket.findFirst({
-                where: { id: request.params.ticketId, organizationId: context.organizationId },
+                where: {
+                    id: request.params.ticketId,
+                    organizationId: context.organizationId,
+                    ...confidentialTicketScope(context),
+                },
                 select: { id: true, status: true, departmentId: true, categoryId: true, sourceMessageId: true },
             })
             if (!existing) throw new TenantContextError(404, 'Helpdesk ticket not found')
@@ -2987,7 +3003,11 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
             authorize(context, request.params.organizationId, 'helpdesk.comment')
             const input = helpdeskCommentSchema.parse(request.body)
             const ticket = await database.helpdeskTicket.findFirst({
-                where: { id: request.params.ticketId, organizationId: context.organizationId },
+                where: {
+                    id: request.params.ticketId,
+                    organizationId: context.organizationId,
+                    ...confidentialTicketScope(context),
+                },
                 select: { id: true, sourceMessageId: true },
             })
             if (!ticket) throw new TenantContextError(404, 'Helpdesk ticket not found')
@@ -3934,6 +3954,24 @@ function headerValue(value: string | string[] | undefined): string | undefined {
 
 function providerAccountExternalIds(provider: string, externalId: string): string[] {
     return provider === 'twilio' ? [externalId, `whatsapp:${externalId}`] : [externalId]
+}
+
+/** Permission that grants sight of every confidential ticket in an organization. */
+const HELPDESK_CONFIDENTIAL_PERMISSION = 'helpdesk.confidential'
+
+/**
+ * Restricts confidential tickets to the people entitled to them: holders of
+ * `helpdesk.confidential`, the requester, and the assigned agent. Returns a Prisma
+ * filter fragment to spread into any ticket query, so a new read path inherits the
+ * rule by using the same helper instead of reimplementing it.
+ */
+export function confidentialTicketScope(
+    context: import('./middleware/tenant-context').TenantContext
+): Prisma.HelpdeskTicketWhereInput {
+    if (can(contextAccess(context), HELPDESK_CONFIDENTIAL_PERMISSION)) return {}
+    return {
+        OR: [{ isConfidential: false }, { requesterUserId: context.userId }, { assignedAgentId: context.userId }],
+    }
 }
 
 /** Channel credentials are tenant secrets; they must never travel back out over the API. */

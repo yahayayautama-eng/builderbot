@@ -835,6 +835,9 @@ model HelpdeskTicket {
   source             HelpdeskTicketSource          @default(MANUAL)
   priority           HelpdeskTicketPriority        @default(NORMAL)
   status             HelpdeskTicketStatus          @default(NEW)
+  /// Restricts visibility to the requester, the assigned agent, and holders of
+  /// the helpdesk.confidential permission.
+  isConfidential     Boolean                       @default(false)
   assignedAgentId    String?                       @db.Uuid
   escalationLevel    Int                           @default(0)
   firstResponseDueAt DateTime?
@@ -861,6 +864,7 @@ model HelpdeskTicket {
   @@index([organizationId, status, priority])
   @@index([organizationId, assignedAgentId])
   @@index([organizationId, slaPolicyId])
+  @@index([organizationId, isConfidential])
   @@index([requesterContactId])
 }
 

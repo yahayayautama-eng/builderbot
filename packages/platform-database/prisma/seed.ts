@@ -77,6 +77,7 @@ async function seed(): Promise<void> {
         'helpdesk.assign',
         'helpdesk.comment',
         'helpdesk.configure',
+        'helpdesk.confidential',
         'receptionist.booking.use',
         'crm.read',
         'crm.manage',
