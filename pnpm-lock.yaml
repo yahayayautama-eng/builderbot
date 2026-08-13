@@ -228,6 +228,9 @@ importers:
 
     packages/platform-database:
         dependencies:
+            '@platform/auth':
+                specifier: workspace:*
+                version: link:../platform-auth
             '@platform/providers':
                 specifier: workspace:*
                 version: link:../platform-providers
