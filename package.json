@@ -9,6 +9,7 @@
     "platform:typecheck": "turbo run typecheck --filter=./apps/* --filter=@platform/*",
     "platform:lint": "turbo run lint --filter=./apps/* --filter=@platform/*",
     "platform:test": "turbo run test --filter=./apps/* --filter=@platform/*",
+    "test": "pnpm run platform:test",
     "format:check": "prettier --check ./apps ./packages",
     "format:write": "prettier --write ./apps ./packages",
     "fmt.staged": "pretty-quick --staged",
