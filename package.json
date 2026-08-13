@@ -16,7 +16,7 @@
     "lint:fix": "eslint --fix ./apps ./packages",
     "check:workspace-deps": "node ./scripts/check-workspace-deps.js",
     "preinstall": "npx only-allow pnpm",
-    "prepare": "npx husky install"
+    "prepare": "husky install || true"
   },
   "workspaces": [
     "apps/*",
@@ -44,7 +44,7 @@
     "typescript-eslint": "^8.49.0",
     "vitest": "^3.2.4"
   },
-  "packageManager": "pnpm@9.0.6",
+  "packageManager": "pnpm@9.15.9",
   "engines": {
     "node": ">=20",
     "npm": "please-use-pnpm",

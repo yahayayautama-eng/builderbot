@@ -3,7 +3,6 @@
     "version": "0.1.0",
     "private": true,
     "dependencies": {
-        "@platform/ui": "workspace:*",
         "@swc/helpers": "^0.5.15",
         "next": "^15.5.0",
         "react": "^19.0.0",

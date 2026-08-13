@@ -115,9 +115,6 @@ importers:
 
     apps/web:
         dependencies:
-            '@platform/ui':
-                specifier: workspace:*
-                version: link:../../packages/platform-ui
             '@swc/helpers':
                 specifier: ^0.5.15
                 version: 0.5.15
@@ -271,12 +268,6 @@ importers:
                 version: 5.12.1
 
     packages/platform-shared-types: {}
-
-    packages/platform-ui:
-        dependencies:
-            react:
-                specifier: ^19.0.0
-                version: 19.2.8
 
 packages:
     '@babel/code-frame@7.27.1':

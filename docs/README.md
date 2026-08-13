@@ -19,6 +19,7 @@
 - `architecture/master-plan.md` — patched architecture and implementation specification.
 - `architecture/adr/` — decisions that constrain implementation choices.
 - `phases/` — self-contained execution guides with scope, acceptance criteria, and exit conditions.
+- `deployment.md` — how the API, worker, and web app are hosted and configured.
 - `commercial-operations.md` — commercial and operational notes.
 - `pre-launch-qa.md` — pre-launch verification checklist.
 - `platform-foundation.md` — foundation implementation notes.

@@ -1,0 +1,93 @@
+# Deployment
+
+Three deployable units:
+
+| Unit          | Host   | Why                                                             |
+| ------------- | ------ | --------------------------------------------------------------- |
+| `apps/api`    | Render | Long-lived HTTP server                                            |
+| `apps/worker` | Render | Long-lived queue consumer with timers; cannot run serverless      |
+| `apps/web`    | Vercel | Next.js, built natively                                           |
+
+PostgreSQL is Neon. Redis is any managed Redis reachable from Render.
+
+The API and worker use Render's native Node runtime, not Docker. Render builds
+from source with pnpm, and `@platform/database`'s build step runs
+`prisma generate`, so there is no image to maintain.
+
+## Before the first deploy
+
+Generate the credential encryption key. Store it in the Render env group and
+your password manager; if it is lost, every stored channel credential becomes
+unrecoverable.
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+## Render (API and worker)
+
+`render.yaml` at the repository root is a Blueprint. In Render, choose
+**New > Blueprint**, point it at this repository, and it creates both services
+plus the `nuvrenta-shared` environment variable group.
+
+Render prompts for every value marked `sync: false`. Both services read from the
+same group, so each secret is entered once.
+
+What the blueprint sets:
+
+- Build: `pnpm install --frozen-lockfile && pnpm turbo run build --filter=<service>...`
+  The `...` suffix builds the service and its workspace dependencies only.
+- Start: `node apps/<service>/dist/index.js`
+- API health check: `/health`
+- Migrations: `prisma migrate deploy` as the API's `preDeployCommand`, so exactly
+  one process applies them.
+
+Node version comes from `.node-version` (22).
+
+**`preDeployCommand` requires a paid instance type.** On the free tier, remove
+that line and run migrations manually from a shell before each deploy:
+
+```bash
+pnpm --filter @platform/database exec prisma migrate deploy
+```
+
+Seed the billing plans and permissions once, against the production database:
+
+```bash
+pnpm --filter @platform/database db:seed
+```
+
+## Vercel (web)
+
+Import the repository and set:
+
+- **Root Directory**: `apps/web`
+- **Framework**: Next.js (detected)
+- **Build/Install commands**: leave as detected. Vercel resolves the pnpm
+  workspace from the repository root on its own.
+- **Environment variable**: `NEXT_PUBLIC_API_BASE_URL` = the Render API URL,
+  e.g. `https://nuvrenta-api.onrender.com`. It is baked in at build time, so
+  changing it requires a redeploy.
+
+`apps/web` has no workspace dependencies, so nothing else needs building.
+
+## After deploying
+
+1. Set `WEB_ORIGIN` on Render to the Vercel URL. The API sends it as
+   `Access-Control-Allow-Origin`; a mismatch blocks every browser request.
+2. Set `PASSWORD_RESET_URL` to `<vercel-url>/reset-password`.
+3. Register webhooks at public HTTPS URLs:
+   - Twilio: `<api-url>/webhooks/twilio`
+   - Meta: `<api-url>/webhooks/meta`, using `META_WEBHOOK_VERIFY_TOKEN` for the
+     verification handshake
+   - Paystack: `<api-url>/webhooks/paystack`
+4. Verify `/health` and `/ready`, a login, and a cross-tenant denial.
+5. Confirm `credentialsEncrypted` is true when registering a channel account.
+
+## Known gaps
+
+- No error monitoring or uptime checks are wired up. The release gate in
+  `pre-launch-qa.md` requires both.
+- No CSP header is set.
+- Billing plans seed with `monthlyPriceKobo: 0` and no Paystack plan codes, so
+  paid checkout is inert until real values are configured.
