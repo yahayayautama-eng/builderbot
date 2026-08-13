@@ -4474,14 +4474,15 @@ async function writeAudit(
     })
 }
 
+const CROSS_SITE_COOKIE_ATTRS = process.env.NODE_ENV === 'production' ? 'SameSite=None; Secure' : 'SameSite=Lax'
+
 function setSessionCookie(reply: { header: (name: string, value: string) => unknown }, token: string): void {
-    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : ''
     reply.header(
         'set-cookie',
-        `${SESSION_COOKIE}=${token}; Max-Age=${SESSION_TTL_MS / 1000}; HttpOnly; Path=/; SameSite=Lax${secure}`
+        `${SESSION_COOKIE}=${token}; Max-Age=${SESSION_TTL_MS / 1000}; HttpOnly; Path=/; ${CROSS_SITE_COOKIE_ATTRS}`
     )
 }
 
 function clearSessionCookie(reply: { header: (name: string, value: string) => unknown }): void {
-    reply.header('set-cookie', `${SESSION_COOKIE}=; Max-Age=0; HttpOnly; Path=/; SameSite=Lax`)
+    reply.header('set-cookie', `${SESSION_COOKIE}=; Max-Age=0; HttpOnly; Path=/; ${CROSS_SITE_COOKIE_ATTRS}`)
 }
