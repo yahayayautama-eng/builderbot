@@ -29,3 +29,6 @@ tmp/
 # every migration. Source of the recreation is not yet identified.
 /packages/platform-auth/database
 /packages/platform-auth/shared-types
+
+.vercel
+.env*

@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
-
 * {
     box-sizing: border-box;
 }
@@ -11,7 +9,7 @@ body {
 body {
     background: #f5f8f6;
     color: #17221d;
-    font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
 }
 button,
 input {
@@ -126,7 +124,7 @@ button {
     background: #101b16;
     color: #94a3b8;
     font:
-        11px 'IBM Plex Mono',
+        11px var(--font-ibm-plex-mono),
         monospace;
     white-space: nowrap;
 }
@@ -191,7 +189,7 @@ button {
 .workspace-select small {
     color: #64748b;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
 }
 .workspace-select span {
@@ -287,7 +285,7 @@ button {
     display: flex;
     gap: 6px;
     font:
-        11px 'IBM Plex Mono',
+        11px var(--font-ibm-plex-mono),
         monospace;
 }
 .overview-meta button {
@@ -339,7 +337,7 @@ button {
     margin: 0;
     color: #6ee7b7;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
     letter-spacing: 0.12em;
 }
@@ -454,7 +452,7 @@ button {
     margin-top: 2px;
     color: #94a3b8;
     font:
-        8px 'IBM Plex Mono',
+        8px var(--font-ibm-plex-mono),
         monospace;
 }
 .hero-carousel {
@@ -503,7 +501,7 @@ button {
 .slide span {
     color: #cbd5e1;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
 }
 .restaurant {
@@ -578,7 +576,7 @@ button {
     margin-top: 5px;
     color: #17221d;
     font:
-        600 20px 'IBM Plex Mono',
+        600 20px var(--font-ibm-plex-mono),
         monospace;
 }
 .kpi-grid small {
@@ -586,7 +584,7 @@ button {
     margin-top: 4px;
     color: #16a34a;
     font:
-        10.5px 'IBM Plex Mono',
+        10.5px var(--font-ibm-plex-mono),
         monospace;
 }
 .operations-grid {
@@ -614,7 +612,7 @@ button {
 .panel header span {
     color: #64748b;
     font:
-        10.5px 'IBM Plex Mono',
+        10.5px var(--font-ibm-plex-mono),
         monospace;
 }
 .bar-chart {
@@ -639,7 +637,7 @@ button {
     margin-top: 5px;
     color: #94a3b8;
     font:
-        9.5px 'IBM Plex Mono',
+        9.5px var(--font-ibm-plex-mono),
         monospace;
 }
 .panel h3 {
@@ -657,14 +655,14 @@ button {
     font-size: 11.5px;
 }
 .channel-row span:not(:first-child) {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--font-ibm-plex-mono), monospace;
 }
 .channel-head {
     border: 0;
     padding-top: 0;
     color: #94a3b8;
     font:
-        9.5px 'IBM Plex Mono',
+        9.5px var(--font-ibm-plex-mono),
         monospace;
     text-transform: uppercase;
 }
@@ -680,7 +678,7 @@ button {
     background: #e8f5ee;
     color: #174a3a;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
 }
 .human-panel a {
@@ -697,7 +695,7 @@ button {
     margin-left: auto;
     color: #e89b2d;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
 }
 .alerts-panel p {
@@ -723,7 +721,7 @@ button {
     margin-left: auto;
     color: #94a3b8;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
     white-space: nowrap;
 }
@@ -881,7 +879,7 @@ button {
 .auth-state {
     color: #64748b;
     font:
-        13px 'IBM Plex Mono',
+        13px var(--font-ibm-plex-mono),
         monospace;
 }
 .auth-card,
@@ -909,7 +907,7 @@ button {
     margin: 0;
     color: #1f5e4a;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
     letter-spacing: 0.12em;
 }
@@ -1062,7 +1060,7 @@ button {
     padding: 3px 7px;
     border-radius: 5px;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
 }
 .member-status.active {
@@ -1140,7 +1138,7 @@ button {
     background: #e8f5ee;
     color: #166534;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
 }
 .inbox-row {
@@ -1211,7 +1209,7 @@ button {
     place-items: center;
     color: #94a3b8;
     font:
-        12px 'IBM Plex Mono',
+        12px var(--font-ibm-plex-mono),
         monospace;
 }
 .helpdesk-create {
@@ -1535,7 +1533,7 @@ button {
     background: #e8f5ee;
     color: #166534;
     font:
-        10px 'IBM Plex Mono',
+        10px var(--font-ibm-plex-mono),
         monospace;
 }
 .billing-checklist {
