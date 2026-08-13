@@ -3406,7 +3406,7 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
     )
 
     app.post('/api/v1/auth/login', async (request, reply) => {
-        if (!(await allowRateLimit(`auth:login:${request.ip}`, 10, 60)))
+        if (!(await allowRateLimit(`auth:login:${request.ip}`, 10, 60, true)))
             throw new TenantContextError(429, 'Too many login attempts')
         const input = loginInputSchema.parse(request.body)
         const user = await database.user.findUnique({ where: { email: input.email.toLowerCase() } })
@@ -3460,7 +3460,7 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
     })
 
     app.post('/api/v1/auth/password-reset/request', async (request) => {
-        if (!(await allowRateLimit(`auth:reset:${request.ip}`, 5, 60)))
+        if (!(await allowRateLimit(`auth:reset:${request.ip}`, 5, 60, true)))
             throw new TenantContextError(429, 'Too many reset requests')
         const input = resetRequestSchema.parse(request.body)
         const user = await database.user.findUnique({

@@ -89,6 +89,17 @@ async function start(): Promise<void> {
           })
         : undefined
 
+    for (const consumer of [inboundConsumer, outboundConsumer])
+        consumer?.on('failed', (job, error) => {
+            console.error(`Job ${job?.name} ${job?.id} failed after ${job?.attemptsMade} attempt(s)`, error)
+            captureError(error, {
+                service: 'worker',
+                queue: job?.queueName ?? 'unknown',
+                jobId: job?.id ?? 'unknown',
+                attemptsMade: String(job?.attemptsMade ?? 0),
+            })
+        })
+
     console.log(
         `Platform worker booted for ${env.NODE_ENV}; inbound consumer ${inboundConsumer ? 'ready' : 'disabled'}, outbound consumer ${outboundConsumer ? 'ready' : 'disabled'}, messaging resolved per channel account`
     )

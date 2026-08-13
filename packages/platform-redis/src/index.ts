@@ -1,5 +1,10 @@
 import { loadServerEnv } from '@platform/config'
-import { INBOUND_MESSAGE_QUEUE, SEND_MESSAGE_QUEUE, type InboundMessageJob, type SendMessageJob } from '@platform/shared-types'
+import {
+    INBOUND_MESSAGE_QUEUE,
+    SEND_MESSAGE_QUEUE,
+    type InboundMessageJob,
+    type SendMessageJob,
+} from '@platform/shared-types'
 import { Queue } from 'bullmq'
 import IORedis from 'ioredis'
 import type { RedisClientType } from 'redis'
@@ -16,7 +21,14 @@ async function getRedis(): Promise<RedisClientType> {
     return connectPromise
 }
 
-export async function allowRateLimit(key: string, limit: number, windowSeconds: number): Promise<boolean> {
+export async function allowRateLimit(
+    key: string,
+    limit: number,
+    windowSeconds: number,
+    // A Redis outage should not turn into a full API outage for ordinary traffic (fail
+    // open), but brute-force-sensitive endpoints like login must stay fail-closed.
+    failClosed = false
+): Promise<boolean> {
     if (process.env.NODE_ENV === 'test') {
         const now = Date.now()
         const bucket = testBuckets.get(key)
@@ -33,7 +45,7 @@ export async function allowRateLimit(key: string, limit: number, windowSeconds: 
         if (count === 1) await redis.expire(key, windowSeconds)
         return count <= limit
     } catch {
-        return process.env.NODE_ENV !== 'production'
+        return !failClosed
     }
 }
 
@@ -52,7 +64,13 @@ export type InboundMessageQueue = {
 export function createInboundMessageQueue(redisUrl = loadServerEnv().REDIS_URL): InboundMessageQueue {
     const connection = new IORedis(redisUrl, { maxRetriesPerRequest: null })
     const queue = new Queue<InboundMessageJob>(INBOUND_MESSAGE_QUEUE, { connection })
-    return { queue, close: async () => { await queue.close(); await connection.quit() } }
+    return {
+        queue,
+        close: async () => {
+            await queue.close()
+            await connection.quit()
+        },
+    }
 }
 
 export type OutboundMessageQueue = {
@@ -63,5 +81,11 @@ export type OutboundMessageQueue = {
 export function createOutboundMessageQueue(redisUrl = loadServerEnv().REDIS_URL): OutboundMessageQueue {
     const connection = new IORedis(redisUrl, { maxRetriesPerRequest: null })
     const queue = new Queue<SendMessageJob>(SEND_MESSAGE_QUEUE, { connection })
-    return { queue, close: async () => { await queue.close(); await connection.quit() } }
+    return {
+        queue,
+        close: async () => {
+            await queue.close()
+            await connection.quit()
+        },
+    }
 }
