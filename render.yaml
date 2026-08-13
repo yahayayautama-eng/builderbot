@@ -45,6 +45,11 @@ envVarGroups:
             sync: false
           - key: EMAIL_FROM
             sync: false
+          # Error reporting; leave unset to disable.
+          - key: SENTRY_DSN
+            sync: false
+          - key: RELEASE_VERSION
+            value: ''
 
 services:
     - type: web

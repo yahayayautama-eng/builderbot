@@ -1,4 +1,4 @@
-import { loadServerEnv } from '@platform/config'
+import { captureError, flushObservability, initObservability, loadServerEnv } from '@platform/config'
 import { getDatabase, type Prisma } from '@platform/database'
 import { AIProviderRouter, NvidiaNimProvider } from '@platform/providers'
 import { createOutboundMessageQueue } from '@platform/redis'
@@ -28,6 +28,7 @@ if (existsSync(localEnvFile)) loadEnvFile(localEnvFile)
 
 async function start(): Promise<void> {
     const env = loadServerEnv()
+    initObservability('worker', env)
     const database = getDatabase()
     const redis = env.NODE_ENV === 'test' ? undefined : new IORedis(env.REDIS_URL, { maxRetriesPerRequest: null })
     const outboundQueue = redis ? createOutboundMessageQueue(env.REDIS_URL) : undefined
@@ -93,9 +94,10 @@ async function start(): Promise<void> {
     )
 
     const runEscalation = (): void => {
-        void escalateOverdueHelpdeskTickets(database).catch((error: unknown) =>
+        void escalateOverdueHelpdeskTickets(database).catch((error: unknown) => {
             console.error('Helpdesk SLA escalation failed', error)
-        )
+            captureError(error, { service: 'worker', job: 'helpdesk-escalation' })
+        })
     }
     let syncingTemplates = false
     // Credentials are per channel account, so these run regardless of platform-level
@@ -104,15 +106,19 @@ async function start(): Promise<void> {
         if (syncingTemplates) return
         syncingTemplates = true
         void syncMessageTemplateStatuses(database, resolveMessaging)
-            .catch((error: unknown) => console.error('Message template sync failed', error))
+            .catch((error: unknown) => {
+                console.error('Message template sync failed', error)
+                captureError(error, { service: 'worker', job: 'template-sync' })
+            })
             .finally(() => {
                 syncingTemplates = false
             })
     }
     const runReceptionistReminders = (): void => {
-        void sendDueReceptionistReminders(database, resolveMessaging).catch((error: unknown) =>
+        void sendDueReceptionistReminders(database, resolveMessaging).catch((error: unknown) => {
             console.error('Receptionist reminder delivery failed', error)
-        )
+            captureError(error, { service: 'worker', job: 'receptionist-reminders' })
+        })
     }
     runEscalation()
     runTemplateSync()
@@ -130,13 +136,16 @@ async function start(): Promise<void> {
         void outboundQueue?.close()
         void redis?.quit()
         void database.$disconnect()
+        void flushObservability()
     }
 
     process.once('SIGINT', shutdown)
     process.once('SIGTERM', shutdown)
 }
 
-start().catch((error: unknown) => {
+start().catch(async (error: unknown) => {
     console.error(error)
+    captureError(error, { service: 'worker', phase: 'startup' })
+    await flushObservability()
     process.exitCode = 1
 })

@@ -4,7 +4,10 @@
     "private": true,
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
-    "dependencies": { "zod": "^3.25.76" },
+    "dependencies": {
+        "@sentry/node": "^10.70.0",
+        "zod": "^3.25.76"
+    },
     "scripts": {
         "build": "tsc -p tsconfig.json",
         "typecheck": "tsc -p tsconfig.json --noEmit",

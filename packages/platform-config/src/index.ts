@@ -53,10 +53,21 @@ const serverEnvSchema = z.object({
         .default('false'),
     PAYSTACK_SECRET_KEY: z.string().min(1).optional(),
     PAYSTACK_BASE_URL: z.string().url().default('https://api.paystack.co'),
+    // Error reporting is disabled entirely when SENTRY_DSN is unset.
+    SENTRY_DSN: z.string().url().optional(),
+    RELEASE_VERSION: z.string().trim().min(1).optional(),
 })
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>
 
 export function loadServerEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
-    return serverEnvSchema.parse(source)
+    // A blank value means "not set". .env files and hosting dashboards both produce
+    // empty strings for unfilled optional variables, and without this every optional
+    // field would fail validation and take the process down at boot.
+    const provided = Object.fromEntries(
+        Object.entries(source).filter(([, value]) => value !== undefined && value !== '')
+    )
+    return serverEnvSchema.parse(provided)
 }
+
+export { captureError, flushObservability, initObservability, isObservabilityEnabled } from './observability'

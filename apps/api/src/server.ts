@@ -28,7 +28,7 @@ import {
     updateRestaurantDelivery,
     updateRestaurantOrderStatus,
 } from '@platform/commerce'
-import { loadServerEnv } from '@platform/config'
+import { captureError, loadServerEnv } from '@platform/config'
 import { summarizeConversation } from '@platform/crm'
 import { getDatabase, type Prisma, type PrismaClient } from '@platform/database'
 import {
@@ -598,6 +598,12 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
             .header('cross-origin-opener-policy', 'same-origin')
             .header('cross-origin-resource-policy', 'same-site')
             .header('x-permitted-cross-domain-policies', 'none')
+            // The API only ever returns JSON, so nothing may be loaded or executed
+            // from its responses. The web app ships its own policy in next.config.
+            .header(
+                'content-security-policy',
+                "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+            )
         if (env.NODE_ENV === 'production')
             reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains')
         const path = request.url.split('?')[0]
@@ -618,12 +624,10 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
             if (inboundQueue) await inboundQueue.queue.getJobCounts('waiting')
             return { status: 'ready', checks: { database: 'ok', queue: inboundQueue ? 'ok' : 'disabled' } }
         } catch {
-            return reply
-                .code(503)
-                .send({
-                    status: 'not_ready',
-                    checks: { database: 'degraded', queue: inboundQueue ? 'degraded' : 'disabled' },
-                })
+            return reply.code(503).send({
+                status: 'not_ready',
+                checks: { database: 'degraded', queue: inboundQueue ? 'degraded' : 'disabled' },
+            })
         }
     })
 
@@ -1917,15 +1921,13 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
                 }),
             ])
             if (!lead || !tag) throw new TenantContextError(404, 'CRM lead or tag not found')
-            return reply
-                .code(201)
-                .send(
-                    await database.crmLeadTag.upsert({
-                        where: { leadId_tagId: { leadId: lead.id, tagId: tag.id } },
-                        update: {},
-                        create: { leadId: lead.id, tagId: tag.id },
-                    })
-                )
+            return reply.code(201).send(
+                await database.crmLeadTag.upsert({
+                    where: { leadId_tagId: { leadId: lead.id, tagId: tag.id } },
+                    update: {},
+                    create: { leadId: lead.id, tagId: tag.id },
+                })
+            )
         }
     )
 
@@ -3192,12 +3194,10 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
         const provider = new TwilioProvider({ accountSid: '', authToken: '', from: env.TWILIO_WHATSAPP_FROM })
         const statusUpdate = provider.parseStatus(payload)
         if (statusUpdate)
-            return reply
-                .code(202)
-                .send({
-                    accepted: true,
-                    processed: (await processProviderStatus(database, 'twilio', statusUpdate)) ? 1 : 0,
-                })
+            return reply.code(202).send({
+                accepted: true,
+                processed: (await processProviderStatus(database, 'twilio', statusUpdate)) ? 1 : 0,
+            })
         const processed = await processInboundMessages(database, inboundQueue, provider.parseInbound(payload), payload)
         return reply.code(202).send({ accepted: true, processed })
     })
@@ -3230,12 +3230,10 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
         const provider = new MetaProvider({ accessToken: '', phoneNumberId: '' })
         const statusUpdate = provider.parseStatus(payload)
         if (statusUpdate)
-            return reply
-                .code(202)
-                .send({
-                    accepted: true,
-                    processed: (await processProviderStatus(database, 'meta', statusUpdate)) ? 1 : 0,
-                })
+            return reply.code(202).send({
+                accepted: true,
+                processed: (await processProviderStatus(database, 'meta', statusUpdate)) ? 1 : 0,
+            })
         const processed = await processInboundMessages(database, inboundQueue, provider.parseInbound(payload), payload)
         return reply.code(202).send({ accepted: true, processed })
     })
@@ -3830,6 +3828,7 @@ async function processInboundMessages(
 
 function requestLogError(app: FastifyInstance, error: Error): void {
     app.log.error({ err: error }, 'Unhandled API error')
+    captureError(error, { service: 'api' })
 }
 
 function requireTenant(request: {

@@ -84,10 +84,29 @@ Import the repository and set:
 4. Verify `/health` and `/ready`, a login, and a cross-tenant denial.
 5. Confirm `credentialsEncrypted` is true when registering a channel account.
 
+## Observability
+
+Set `SENTRY_DSN` on both Render services to turn on error reporting. Leaving it
+unset disables reporting entirely, which is why local and test runs need no
+configuration.
+
+Reports carry no request bodies, headers, or user identifiers (`sendDefaultPii`
+is off), because tenant messages and channel credentials must never leave the
+platform in an error report. Set `RELEASE_VERSION` to group errors by deploy.
+
+What is reported: unhandled API errors, worker background-job failures
+(escalation, template sync, reminders), and startup failures in either service.
+
+Still to configure outside the code:
+
+- **Uptime checks** — point any external monitor at `<api-url>/health`. Render's
+  own health check restarts an unhealthy instance but does not alert you.
+- **Rollback** — Render keeps previous deploys; use **Manual Deploy > previous
+  commit**. Note that a rollback does not revert database migrations.
+
 ## Known gaps
 
-- No error monitoring or uptime checks are wired up. The release gate in
-  `pre-launch-qa.md` requires both.
-- No CSP header is set.
 - Billing plans seed with `monthlyPriceKobo: 0` and no Paystack plan codes, so
   paid checkout is inert until real values are configured.
+- The console's `script-src` still needs `'unsafe-inline'` for Next's bootstrap
+  scripts; tightening it requires nonce middleware.
