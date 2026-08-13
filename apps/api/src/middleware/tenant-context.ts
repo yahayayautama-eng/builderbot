@@ -1,5 +1,5 @@
 import { hashOpaqueToken, SESSION_COOKIE } from '@platform/auth'
-import type { PrismaClient } from '@platform/database'
+import { hasOrganizationCapability, type PrismaClient } from '@platform/database'
 import type { FastifyReply, FastifyRequest, preHandlerHookHandler } from 'fastify'
 import { z } from 'zod'
 
@@ -13,10 +13,16 @@ export type TenantContext = {
     permissionKeys: string[]
 }
 
+const CAPABILITY_SEGMENTS = ['helpdesk', 'crm', 'receptionist', 'restaurant'] as const
+
+export function getRouteCapability(routeUrl: string): string | undefined {
+    return CAPABILITY_SEGMENTS.find((capability) => routeUrl.includes(`/${capability}/`))
+}
+
 export class TenantContextError extends Error {
     public constructor(
         public readonly statusCode: 400 | 401 | 403 | 404 | 429 | 503,
-        message: string,
+        message: string
     ) {
         super(message)
         this.name = 'TenantContextError'
@@ -25,7 +31,11 @@ export class TenantContextError extends Error {
 
 export function getSessionToken(headers: TenantHeaders): string | undefined {
     const cookie = getHeaderValue(headers, 'cookie')
-    const cookieToken = cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1)
+    const cookieToken = cookie
+        ?.split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
+        ?.slice(SESSION_COOKIE.length + 1)
     if (cookieToken) return cookieToken
     const authorization = getHeaderValue(headers, 'authorization')
     return authorization?.startsWith('Bearer ') ? authorization.slice(7) : undefined
@@ -33,7 +43,7 @@ export function getSessionToken(headers: TenantHeaders): string | undefined {
 
 export async function resolveAuthenticatedUserId(
     headers: TenantHeaders,
-    findSession: (tokenHash: string) => Promise<{ userId: string } | null>,
+    findSession: (tokenHash: string) => Promise<{ userId: string } | null>
 ): Promise<string> {
     const token = getSessionToken(headers)
     if (token) {
@@ -55,13 +65,16 @@ export function getHeaderValue(headers: TenantHeaders, key: string): string | un
 
 export async function resolveTenantContext(
     headers: TenantHeaders,
-    findMembership: (userId: string, organizationId: string) => Promise<{
+    findMembership: (
+        userId: string,
+        organizationId: string
+    ) => Promise<{
         id: string
         userId: string
         organizationId: string
         status: string
         role: { name: string; permissions: { permission: { key: string } }[] }
-    } | null>,
+    } | null>
 ): Promise<TenantContext> {
     const userId = z.string().uuid().safeParse(getHeaderValue(headers, 'x-user-id'))
     const organizationId = z.string().uuid().safeParse(getHeaderValue(headers, 'x-organization-id'))
@@ -98,7 +111,7 @@ export function createAuthenticatedUserMiddleware(database: PrismaClient): preHa
                 database.session.findFirst({
                     where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
                     select: { userId: true },
-                }),
+                })
             )
         } catch (error) {
             if (error instanceof TenantContextError) {
@@ -117,10 +130,10 @@ export function createTenantContextMiddleware(database: PrismaClient): preHandle
                 database.session.findFirst({
                     where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
                     select: { userId: true },
-                }),
+                })
             )
             const headers = { ...request.headers, 'x-user-id': userId }
-            request.tenantContext = await resolveTenantContext(headers, async (authenticatedUserId, organizationId) =>
+            const tenantContext = await resolveTenantContext(headers, async (authenticatedUserId, organizationId) =>
                 database.organizationMembership.findUnique({
                     where: { userId_organizationId: { userId: authenticatedUserId, organizationId } },
                     select: {
@@ -135,8 +148,13 @@ export function createTenantContextMiddleware(database: PrismaClient): preHandle
                             },
                         },
                     },
-                }),
+                })
             )
+            request.tenantContext = tenantContext
+            const capability = getRouteCapability(request.routeOptions.url ?? request.url)
+            if (capability && !(await hasOrganizationCapability(database, tenantContext.organizationId, capability))) {
+                throw new TenantContextError(403, `Capability is not enabled: ${capability}`)
+            }
         } catch (error) {
             if (error instanceof TenantContextError) {
                 await reply.code(error.statusCode).send({ error: error.message })

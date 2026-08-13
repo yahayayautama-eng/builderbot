@@ -2,6 +2,7 @@ import { assertOrganizationAccess, AuthorizationError } from '@platform/permissi
 import { describe, expect, it } from 'vitest'
 
 import {
+    getRouteCapability,
     resolveAuthenticatedUserId,
     resolveTenantContext,
     TenantContextError,
@@ -12,6 +13,11 @@ const orgA = '00000000-0000-4000-8000-000000000011'
 const orgB = '00000000-0000-4000-8000-000000000022'
 
 describe('tenant context', () => {
+    it('maps only paid module routes to capability keys', () => {
+        expect(getRouteCapability('/api/v1/organizations/:organizationId/helpdesk/tickets')).toBe('helpdesk')
+        expect(getRouteCapability('/api/v1/organizations/:organizationId/entitlements')).toBeUndefined()
+    })
+
     it('allows an active member into its own organization', async () => {
         const context = await resolveTenantContext(
             { 'x-user-id': userA, 'x-organization-id': orgA },
@@ -21,7 +27,7 @@ describe('tenant context', () => {
                 organizationId,
                 status: 'ACTIVE',
                 role: { name: 'OWNER', permissions: [] },
-            }),
+            })
         )
 
         expect(context.organizationId).toBe(orgA)
@@ -29,10 +35,7 @@ describe('tenant context', () => {
 
     it('denies a user when the requested organization has no membership', async () => {
         await expect(
-            resolveTenantContext(
-                { 'x-user-id': userA, 'x-organization-id': orgB },
-                async () => null,
-            ),
+            resolveTenantContext({ 'x-user-id': userA, 'x-organization-id': orgB }, async () => null)
         ).rejects.toMatchObject({ statusCode: 403 })
     })
 
@@ -42,7 +45,7 @@ describe('tenant context', () => {
             resolveTenantContext({}, async () => {
                 lookupCalled = true
                 return null
-            }),
+            })
         ).rejects.toMatchObject({ statusCode: 401 })
         expect(lookupCalled).toBe(false)
     })
@@ -60,10 +63,7 @@ describe('tenant context', () => {
 
     it('rejects an invalid session token instead of trusting a user header', async () => {
         await expect(
-            resolveAuthenticatedUserId(
-                { authorization: 'Bearer invalid', 'x-user-id': userA },
-                async () => null,
-            ),
+            resolveAuthenticatedUserId({ authorization: 'Bearer invalid', 'x-user-id': userA }, async () => null)
         ).rejects.toMatchObject({ statusCode: 401 })
     })
 })

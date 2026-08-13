@@ -18,6 +18,8 @@ Implement §§6, 9–10, 48, 53–55, 60–64, 68, 75, 78–85, 91, 101, and 102
 
 Live Paystack prices, plan codes, and credentials remain operationally deferred until a prospective subscriber requires activation; the architecture and test boundaries must still be ready.
 
+Current implementation: API routes, conversational workers, Helpdesk SLA escalation, and Receptionist reminders enforce organization entitlements before feature flags. Cross-tenant denial is covered by automated tests.
+
 ## Exit condition
 
 Phase 6 exits when a production-like organization can subscribe, use entitled capabilities, survive payment failure and webhook replay, and be operated through documented deployment, backup, security, and support runbooks.
