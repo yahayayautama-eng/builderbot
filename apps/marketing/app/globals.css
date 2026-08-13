@@ -1,0 +1,119 @@
+* {
+    box-sizing: border-box;
+}
+html,
+body {
+    margin: 0;
+}
+body {
+    background: #fff;
+    color: #17221d;
+    font-family: system-ui, sans-serif;
+}
+a:focus-visible,
+button:focus-visible {
+    outline: 2px solid #111;
+    outline-offset: 2px;
+}
+
+.landing-main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: clamp(2.5rem, 8vw, 4rem) 1.5rem;
+    line-height: 1.6;
+}
+
+.landing-header {
+    text-align: center;
+    margin-bottom: 3rem;
+}
+.landing-eyebrow {
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+    color: #666;
+}
+.landing-title {
+    font-size: clamp(2rem, 6vw, 2.5rem);
+    letter-spacing: -0.02em;
+    margin: 0.5rem 0;
+    text-wrap: balance;
+}
+.landing-subtitle {
+    font-size: 1.15rem;
+    color: #444;
+    max-width: 640px;
+    margin: 1rem auto;
+    text-wrap: pretty;
+}
+.landing-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 1rem;
+    padding: 0.75rem 1.75rem;
+    background: #111;
+    color: #fff;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+    transition:
+        background-color 180ms ease-out,
+        transform 180ms ease-out;
+}
+.landing-cta:hover {
+    background: #2a2a2a;
+}
+.landing-cta:active {
+    transform: scale(0.97);
+}
+
+.landing-features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 3rem;
+}
+.landing-feature {
+    border: 1px solid #e5e5e5;
+    border-radius: 12px;
+    padding: 1.5rem;
+    transition: border-color 180ms ease-out;
+}
+.landing-feature:hover {
+    border-color: #bbb;
+}
+.landing-feature h2 {
+    font-size: 1.1rem;
+    margin: 0 0 0.5rem;
+}
+.landing-feature p {
+    color: #555;
+    font-size: 0.95rem;
+    margin: 0;
+}
+
+.landing-footer {
+    text-align: center;
+    font-size: 0.85rem;
+}
+.landing-footer a {
+    color: #475569;
+    margin-right: 1rem;
+    text-decoration: underline;
+}
+.landing-footer a:last-child {
+    margin-right: 0;
+}
+.landing-footer a:hover {
+    color: #111;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+    }
+}

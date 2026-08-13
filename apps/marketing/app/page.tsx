@@ -21,69 +21,31 @@ const features = [
 
 export default function LandingPage() {
     return (
-        <main
-            style={{
-                maxWidth: 960,
-                margin: '0 auto',
-                padding: '4rem 1.5rem',
-                fontFamily: 'system-ui, sans-serif',
-                lineHeight: 1.6,
-            }}
-        >
-            <header style={{ textAlign: 'center', marginBottom: '3rem' }}>
-                <p style={{ letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: '0.8rem', color: '#666' }}>
-                    Nuvrenta
-                </p>
-                <h1 style={{ fontSize: '2.5rem', margin: '0.5rem 0' }}>
-                    Run your business on WhatsApp, with AI doing the busywork
-                </h1>
-                <p style={{ fontSize: '1.15rem', color: '#444', maxWidth: 640, margin: '1rem auto' }}>
+        <main className="landing-main">
+            <header className="landing-header">
+                <p className="landing-eyebrow">Nuvrenta</p>
+                <h1 className="landing-title">Run your business on WhatsApp, with AI doing the busywork</h1>
+                <p className="landing-subtitle">
                     One multi-tenant platform for a WhatsApp-native helpdesk, CRM, receptionist, and restaurant ordering
                     system.
                 </p>
-                <a
-                    href={`${consoleUrl}/login`}
-                    style={{
-                        display: 'inline-block',
-                        marginTop: '1rem',
-                        padding: '0.75rem 1.75rem',
-                        background: '#111',
-                        color: '#fff',
-                        borderRadius: 8,
-                        textDecoration: 'none',
-                        fontWeight: 600,
-                    }}
-                >
+                <a className="landing-cta" href={`${consoleUrl}/login`}>
                     Sign in to your console
                 </a>
             </header>
 
-            <section
-                style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                    gap: '1.5rem',
-                    marginBottom: '3rem',
-                }}
-            >
+            <section className="landing-features">
                 {features.map((feature) => (
-                    <article
-                        key={feature.title}
-                        style={{ border: '1px solid #e5e5e5', borderRadius: 12, padding: '1.5rem' }}
-                    >
-                        <h2 style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>{feature.title}</h2>
-                        <p style={{ color: '#555', fontSize: '0.95rem' }}>{feature.body}</p>
+                    <article className="landing-feature" key={feature.title}>
+                        <h2>{feature.title}</h2>
+                        <p>{feature.body}</p>
                     </article>
                 ))}
             </section>
 
-            <footer style={{ textAlign: 'center', color: '#888', fontSize: '0.85rem' }}>
-                <a href={`${consoleUrl}/privacy`} style={{ color: 'inherit', marginRight: '1rem' }}>
-                    Privacy
-                </a>
-                <a href={`${consoleUrl}/terms`} style={{ color: 'inherit' }}>
-                    Terms
-                </a>
+            <footer className="landing-footer">
+                <a href={`${consoleUrl}/privacy`}>Privacy</a>
+                <a href={`${consoleUrl}/terms`}>Terms</a>
             </footer>
         </main>
     )
