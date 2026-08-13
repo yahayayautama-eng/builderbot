@@ -1,12 +1,13 @@
 # Deployment
 
-Three deployable units:
+Four deployable units:
 
-| Unit          | Host   | Why                                                             |
-| ------------- | ------ | --------------------------------------------------------------- |
-| `apps/api`    | Render | Long-lived HTTP server                                            |
-| `apps/worker` | Render | Long-lived queue consumer with timers; cannot run serverless      |
-| `apps/web`    | Vercel | Next.js, built natively                                           |
+| Unit             | Host   | Why                                                             |
+| ---------------- | ------ | --------------------------------------------------------------- |
+| `apps/api`       | Render | Long-lived HTTP server                                            |
+| `apps/worker`    | Render | Long-lived queue consumer with timers; cannot run serverless      |
+| `apps/web`       | Vercel | The authenticated console, `noindex`, on its own subdomain        |
+| `apps/marketing` | Vercel | The public, indexable landing page, on the apex domain            |
 
 PostgreSQL is Neon. Redis is any managed Redis reachable from Render.
 
@@ -71,6 +72,23 @@ Import the repository and set:
 
 `apps/web` has no workspace dependencies, so nothing else needs building.
 
+## Vercel (marketing)
+
+A second Vercel project from the same repository:
+
+- **Root Directory**: `apps/marketing`
+- **Framework**: Next.js (detected)
+- **Environment variables**:
+  - `NEXT_PUBLIC_SITE_URL` = the marketing site's own URL, e.g.
+    `https://nuvrenta.com` — used for canonical links, Open Graph tags, and
+    `sitemap.xml`.
+  - `NEXT_PUBLIC_CONSOLE_URL` = the `apps/web` URL, e.g.
+    `https://app.nuvrenta.com` — the sign-in CTA and legal-page links point
+    here.
+- **Domain**: point the apex domain here, and `app.<domain>` at `apps/web`.
+  Keeping them on separate subdomains is what lets the console stay `noindex`
+  while this page is crawlable.
+
 ## After deploying
 
 1. Set `WEB_ORIGIN` on Render to the Vercel URL. The API sends it as
@@ -103,6 +121,23 @@ Still to configure outside the code:
   own health check restarts an unhealthy instance but does not alert you.
 - **Rollback** — Render keeps previous deploys; use **Manual Deploy > previous
   commit**. Note that a rollback does not revert database migrations.
+
+## Rotating CREDENTIALS_ENCRYPTION_KEY
+
+If the key leaks, or on a scheduled rotation, re-encrypt every stored channel
+credential without asking tenants to re-enter anything:
+
+```bash
+CREDENTIALS_ENCRYPTION_KEY=<new-key> \
+OLD_CREDENTIALS_ENCRYPTION_KEY=<current-key> \
+DATABASE_URL=<production-database-url> \
+pnpm --filter @platform/database db:rotate-credentials-key
+```
+
+Run it before updating the running services' env to the new key — anything
+written mid-rotation still uses the old key until the script finishes. Once it
+completes, set `CREDENTIALS_ENCRYPTION_KEY` to the new value on the API and
+worker services and redeploy.
 
 ## Known gaps
 
