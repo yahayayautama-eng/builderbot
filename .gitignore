@@ -22,3 +22,10 @@ tmp/
 .DS_Store
 .fleet/
 .netlify
+
+# Stray absolute symlinks that `pnpm install` recreates inside platform-auth,
+# pointing at platform-database and platform-shared-types. Nothing imports them,
+# and git follows them, which would commit duplicate copies of the schema and
+# every migration. Source of the recreation is not yet identified.
+/packages/platform-auth/database
+/packages/platform-auth/shared-types
