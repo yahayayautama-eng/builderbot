@@ -18,6 +18,18 @@ input {
 button {
     cursor: pointer;
 }
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid #1f5e4a;
+    outline-offset: 2px;
+}
+.console-rail a:focus-visible {
+    outline-color: #a7f3d0;
+}
 .console-shell {
     display: flex;
     height: 100vh;
@@ -61,19 +73,23 @@ button {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 9px;
     border-radius: 6px;
-    color: #6b7280;
+    color: #94a3b8;
     text-decoration: none;
     font-size: 12.5px;
+    transition:
+        background-color 180ms ease-out,
+        color 180ms ease-out;
 }
-.console-nav a i {
-    width: 18px;
+.console-nav a:not(.active):hover {
+    background: rgba(148, 163, 184, 0.12);
+    color: #e2e8f0;
+}
+.console-nav a svg {
+    flex: 0 0 18px;
     color: currentColor;
-    font-size: 17px;
-    font-style: normal;
-    text-align: center;
 }
 .console-nav a span {
     flex: 1;
@@ -200,6 +216,24 @@ button {
     color: #17221d;
     font-size: 17px;
     font-weight: 600;
+}
+.console-toolbar-title {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+}
+.console-toolbar-title .eyebrow {
+    font-size: 9px;
+}
+.console-toolbar-title .auth-muted {
+    display: none;
+}
+@media (min-width: 900px) {
+    .console-toolbar-title .auth-muted {
+        display: block;
+        font-size: 11.5px;
+        margin-top: 1px;
+    }
 }
 .toolbar-actions {
     display: flex;
@@ -743,7 +777,6 @@ button {
         flex-basis: 52px;
     }
     .console-brand span,
-    .console-nav a span,
     .rail-user span,
     .console-nav em {
         display: none;
@@ -755,6 +788,19 @@ button {
     .console-nav a {
         justify-content: center;
         padding: 0;
+    }
+    /* Icon-only nav still needs the label for screen readers, so it's visually
+       hidden (sr-only) here rather than display:none. */
+    .console-nav a span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
     }
     .hero-carousel {
         width: 34%;
@@ -896,8 +942,7 @@ button {
     display: grid;
     gap: 14px;
 }
-.auth-card h1,
-.settings-header h1 {
+.auth-card h1 {
     margin: 0;
     color: #17221d;
     font-size: 32px;
@@ -977,25 +1022,6 @@ button {
     color: #1e293b;
     font-size: 12.5px;
     font-weight: 600;
-}
-.settings-page {
-    min-height: 100vh;
-    padding: 42px max(16px, 8vw);
-    background: #f5f8f6;
-}
-.settings-header {
-    width: min(100%, 780px);
-    margin: 0 auto 22px;
-}
-.settings-header a {
-    display: inline-block;
-    margin-bottom: 28px;
-    color: #1f5e4a;
-    font-size: 12px;
-    text-decoration: none;
-}
-.settings-header h1 {
-    margin-top: 8px;
 }
 .settings-org,
 .invite-card,
@@ -1670,12 +1696,6 @@ button {
     font-size: 12.5px;
     font-weight: 600;
 }
-.settings-page {
-    min-height: 100vh;
-    padding: 42px max(16px, 8vw);
-    background: #f5f8f6;
-}
-
 .panel-error {
     margin: 8px 0;
     color: #b91c1c;
