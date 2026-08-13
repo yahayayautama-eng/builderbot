@@ -178,6 +178,7 @@ const metaChannelSchema = z.object({
     }),
 })
 const channelAccountInputSchema = z.discriminatedUnion('provider', [twilioChannelSchema, metaChannelSchema])
+const overviewQuerySchema = z.object({ hours: z.coerce.number().int().min(1).max(720).default(24) })
 const helpdeskDepartmentInputSchema = z.object({
     code: z
         .string()
@@ -2521,6 +2522,85 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
                 article.id
             )
             return article
+        }
+    )
+
+    app.get<{ Params: { organizationId: string } }>(
+        '/api/v1/organizations/:organizationId/overview',
+        { preHandler: createTenantContextMiddleware(database) },
+        async (request) => {
+            const context = requireTenant(request)
+            authorize(context, request.params.organizationId, 'conversations.read')
+            const query = overviewQuerySchema.parse(request.query)
+            const since = new Date(Date.now() - query.hours * 60 * 60_000)
+            const scope = { organizationId: context.organizationId }
+            const sinceScope = { ...scope, createdAt: { gte: since } }
+
+            const [inbound, outbound, failed, openHandoffs, activeChannels, channels, waiting] = await Promise.all([
+                database.message.count({ where: { ...sinceScope, direction: 'INBOUND' } }),
+                database.message.count({ where: { ...sinceScope, direction: 'OUTBOUND' } }),
+                database.message.count({ where: { ...sinceScope, status: 'FAILED' } }),
+                database.conversation.count({ where: { ...scope, status: 'HANDED_OFF' } }),
+                database.channelAccount.count({ where: { ...scope, isActive: true } }),
+                database.channelAccount.findMany({
+                    where: scope,
+                    select: { id: true, provider: true, displayName: true, externalId: true, isActive: true },
+                    orderBy: { createdAt: 'asc' },
+                }),
+                database.conversation.findMany({
+                    where: { ...scope, status: 'HANDED_OFF' },
+                    take: 5,
+                    orderBy: { lastMessageAt: 'desc' },
+                    select: {
+                        id: true,
+                        lastMessageAt: true,
+                        contact: { select: { name: true, externalId: true } },
+                        assignedUser: { select: { name: true, email: true } },
+                    },
+                }),
+            ])
+
+            // Per-channel counts run as one grouped query rather than one per channel.
+            const perChannel = await database.message.groupBy({
+                by: ['conversationId'],
+                where: sinceScope,
+                _count: { _all: true },
+            })
+            const conversationChannels = perChannel.length
+                ? await database.conversation.findMany({
+                      where: { id: { in: perChannel.map((row) => row.conversationId) } },
+                      select: { id: true, channelAccountId: true },
+                  })
+                : []
+            const channelTotals = new Map<string, number>()
+            for (const row of perChannel) {
+                const channelId = conversationChannels.find((item) => item.id === row.conversationId)?.channelAccountId
+                if (channelId) channelTotals.set(channelId, (channelTotals.get(channelId) ?? 0) + row._count._all)
+            }
+
+            return {
+                windowHours: query.hours,
+                since,
+                messages: { inbound, outbound, total: inbound + outbound, failed },
+                // Share of replies sent without a human taking the conversation over.
+                automationRate: outbound > 0 ? Number(((outbound - openHandoffs) / outbound).toFixed(4)) : null,
+                openHandoffs,
+                activeChannels,
+                totalChannels: channels.length,
+                channels: channels.map((channel) => ({
+                    id: channel.id,
+                    provider: channel.provider,
+                    label: channel.displayName ?? channel.externalId,
+                    isActive: channel.isActive,
+                    messages: channelTotals.get(channel.id) ?? 0,
+                })),
+                needsHuman: waiting.map((conversation) => ({
+                    id: conversation.id,
+                    contact: conversation.contact.name ?? conversation.contact.externalId,
+                    assignedTo: conversation.assignedUser?.name ?? conversation.assignedUser?.email ?? null,
+                    lastMessageAt: conversation.lastMessageAt,
+                })),
+            }
         }
     )
 
