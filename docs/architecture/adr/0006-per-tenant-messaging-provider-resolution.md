@@ -36,6 +36,14 @@ verify token, API version) and the platform's default Twilio account, which
 remains available as a fallback for Twilio accounts that store no credentials of
 their own.
 
+Those credentials are encrypted at rest with AES-256-GCM under
+`CREDENTIALS_ENCRYPTION_KEY`, stored as a versioned envelope in the existing JSON
+column. Decryption happens inside `resolveMessagingProvider` so every send path is
+covered by construction rather than by each caller remembering to decrypt.
+Registering a channel refuses to store credentials when no key is configured,
+rather than silently persisting plaintext. Values that are not envelopes pass
+through unchanged, so rows written before encryption keep working.
+
 `SendTemplateInput` carries a `TemplateRef` (`contentSid`, `name`, `language`)
 instead of a bare `contentSid`, so a single stored template can be addressed by
 either provider.

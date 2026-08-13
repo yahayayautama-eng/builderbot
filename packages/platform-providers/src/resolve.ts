@@ -2,6 +2,7 @@ import type { MessagingProvider, MessagingProviderName, TemplateMessagingProvide
 
 import { asRecord, stringValue } from './internal'
 import { MetaProvider } from './meta'
+import { decryptSecret, SecretKeyError } from './secrets'
 import type { ProviderStatusUpdate } from './status'
 import { TwilioProvider } from './twilio'
 
@@ -20,6 +21,8 @@ export type ProviderEnv = {
     TWILIO_STATUS_CALLBACK_URL?: string
     META_API_VERSION?: string
     META_GRAPH_BASE_URL?: string
+    /** Base64 32-byte key used to decrypt ChannelAccount.credentials. */
+    CREDENTIALS_ENCRYPTION_KEY?: string
 }
 
 export type ResolvedMessagingProvider = MessagingProvider &
@@ -48,19 +51,38 @@ export class ProviderConfigError extends Error {
  * wrong business.
  */
 export function resolveMessagingProvider(account: ChannelAccountConfig, env: ProviderEnv): ResolvedMessagingProvider {
-    const credentials = asRecord(account.credentials) ?? {}
+    // Decrypt here rather than at each caller, so every send path is covered.
+    let decrypted: unknown
+    try {
+        decrypted = decryptSecret(account.credentials, env.CREDENTIALS_ENCRYPTION_KEY)
+    } catch (error) {
+        throw new ProviderConfigError(
+            account.id,
+            account.provider,
+            error instanceof SecretKeyError ? error.message : 'stored credentials could not be decrypted'
+        )
+    }
+    const credentials = asRecord(decrypted) ?? {}
     switch (account.provider) {
         case 'twilio': {
             const accountSid = stringValue(credentials.accountSid) ?? env.TWILIO_ACCOUNT_SID
             const authToken = stringValue(credentials.authToken) ?? env.TWILIO_AUTH_TOKEN
-            if (!accountSid || !authToken) throw new ProviderConfigError(account.id, account.provider, 'no Twilio credentials are configured')
-            return new TwilioProvider({ accountSid, authToken, from: account.externalId, statusCallbackUrl: env.TWILIO_STATUS_CALLBACK_URL })
+            if (!accountSid || !authToken)
+                throw new ProviderConfigError(account.id, account.provider, 'no Twilio credentials are configured')
+            return new TwilioProvider({
+                accountSid,
+                authToken,
+                from: account.externalId,
+                statusCallbackUrl: env.TWILIO_STATUS_CALLBACK_URL,
+            })
         }
         case 'meta': {
             const accessToken = stringValue(credentials.accessToken)
             const phoneNumberId = stringValue(credentials.phoneNumberId)
-            if (!accessToken) throw new ProviderConfigError(account.id, account.provider, 'no Meta access token is stored')
-            if (!phoneNumberId) throw new ProviderConfigError(account.id, account.provider, 'no Meta phone number id is stored')
+            if (!accessToken)
+                throw new ProviderConfigError(account.id, account.provider, 'no Meta access token is stored')
+            if (!phoneNumberId)
+                throw new ProviderConfigError(account.id, account.provider, 'no Meta phone number id is stored')
             return new MetaProvider({
                 accessToken,
                 phoneNumberId,
@@ -87,6 +109,10 @@ export async function verifyChannelCredentials(account: ChannelAccountConfig, en
     try {
         await provider.verifyCredentials()
     } catch (error) {
-        throw new ProviderConfigError(account.id, account.provider, error instanceof Error ? error.message : 'the credential check failed')
+        throw new ProviderConfigError(
+            account.id,
+            account.provider,
+            error instanceof Error ? error.message : 'the credential check failed'
+        )
     }
 }

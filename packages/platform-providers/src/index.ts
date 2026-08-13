@@ -2,9 +2,31 @@ import type { AIProvider, GenerateReplyInput, GeneratedReply } from '@platform/s
 
 import { asRecord, type JsonRecord } from './internal'
 
-export { assertWhatsAppFreeformAllowed, isWithinWhatsAppServiceWindow, WHATSAPP_SERVICE_WINDOW_MS, WHATSAPP_TEMPLATE_REQUIRED } from './messaging-window'
+export {
+    assertWhatsAppFreeformAllowed,
+    isWithinWhatsAppServiceWindow,
+    WHATSAPP_SERVICE_WINDOW_MS,
+    WHATSAPP_TEMPLATE_REQUIRED,
+} from './messaging-window'
 export { MetaProvider, type MetaConfig, metaWabaIds, verifyMetaSignature } from './meta'
-export { type ChannelAccountConfig, isMessagingProviderName, ProviderConfigError, type ProviderEnv, type ResolvedMessagingProvider, resolveMessagingProvider, verifyChannelCredentials } from './resolve'
+export {
+    type ChannelAccountConfig,
+    isMessagingProviderName,
+    ProviderConfigError,
+    type ProviderEnv,
+    type ResolvedMessagingProvider,
+    resolveMessagingProvider,
+    verifyChannelCredentials,
+} from './resolve'
+export {
+    decryptSecret,
+    type EncryptedSecret,
+    encryptSecret,
+    generateCredentialsKey,
+    isEncryptedSecret,
+    isProtected,
+    SecretKeyError,
+} from './secrets'
 export type { ProviderStatusUpdate } from './status'
 export { TwilioProvider, type TwilioConfig, type TwilioStatusUpdate, validateTwilioSignature } from './twilio'
 
@@ -27,7 +49,11 @@ export class NvidiaNimProvider implements AIProvider {
         })
         if (!response.ok) throw new Error(`NVIDIA NIM request failed with status ${response.status}`)
         const body: unknown = await response.json()
-        const text = (((asRecord(body)?.choices as unknown[] | undefined)?.[0] as JsonRecord | undefined)?.message as JsonRecord | undefined)?.content
+        const text = (
+            ((asRecord(body)?.choices as unknown[] | undefined)?.[0] as JsonRecord | undefined)?.message as
+                | JsonRecord
+                | undefined
+        )?.content
         if (typeof text !== 'string' || !text.trim()) throw new Error('NVIDIA NIM response did not include text')
         return { provider: this.name, model: input.model ?? this.config.model, text }
     }
