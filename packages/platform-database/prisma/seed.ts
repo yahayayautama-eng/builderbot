@@ -1,3 +1,5 @@
+import { PLAN_DEFINITIONS } from '@platform/shared-types'
+
 import { getDatabase } from '../src/index'
 
 const prisma = getDatabase()
@@ -13,10 +15,26 @@ const departments = [
 ] as const
 
 const ictCategories = [
-    'Microsoft 365', 'Password / Authentication', 'Email', 'Network', 'Wi-Fi', 'Internet', 'Hardware',
-    'Laptop/Desktop', 'Printer', 'Software Installation', 'Application Support', 'Cybersecurity',
-    'Phishing / Suspicious Email', 'Malware', 'Account Access', 'File Sharing', 'OneDrive / SharePoint',
-    'Teams', 'VPN', 'Other',
+    'Microsoft 365',
+    'Password / Authentication',
+    'Email',
+    'Network',
+    'Wi-Fi',
+    'Internet',
+    'Hardware',
+    'Laptop/Desktop',
+    'Printer',
+    'Software Installation',
+    'Application Support',
+    'Cybersecurity',
+    'Phishing / Suspicious Email',
+    'Malware',
+    'Account Access',
+    'File Sharing',
+    'OneDrive / SharePoint',
+    'Teams',
+    'VPN',
+    'Other',
 ]
 
 const slaPolicies = [
@@ -27,17 +45,19 @@ const slaPolicies = [
     ['CRITICAL', 'Critical priority', 15, 240],
 ] as const
 
-const billingPlans = [
-    { key: 'platform-pilot', name: 'Platform Pilot', monthlyPriceKobo: 0, trialDays: 14, limits: { maxMembers: 5, maxChannels: 1, aiMonthlyCapNgn: 10_000 }, entitlementKeys: ['core.platform', 'helpdesk', 'crm', 'receptionist'] },
-    { key: 'platform-business', name: 'Platform Business', monthlyPriceKobo: 0, trialDays: 14, limits: { maxMembers: 25, maxChannels: 5, aiMonthlyCapNgn: 100_000 }, entitlementKeys: ['core.platform', 'helpdesk', 'crm', 'receptionist'] },
-] as const
-
 function slug(value: string): string {
-    return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+    return value
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')
 }
 
 async function seed(): Promise<void> {
-    if (process.env.SUPER_ADMIN_EMAIL) await prisma.user.updateMany({ where: { email: process.env.SUPER_ADMIN_EMAIL.toLowerCase() }, data: { isSuperAdmin: true } })
+    if (process.env.SUPER_ADMIN_EMAIL)
+        await prisma.user.updateMany({
+            where: { email: process.env.SUPER_ADMIN_EMAIL.toLowerCase() },
+            data: { isSuperAdmin: true },
+        })
     for (const key of [
         'organizations.read',
         'organizations.manage',
@@ -69,15 +89,38 @@ async function seed(): Promise<void> {
         await prisma.permission.upsert({ where: { key }, update: {}, create: { key } })
     }
 
-    for (const plan of billingPlans) await prisma.billingPlan.upsert({ where: { key: plan.key }, update: plan, create: plan })
+    for (const plan of PLAN_DEFINITIONS)
+        await prisma.billingPlan.upsert({ where: { key: plan.key }, update: plan, create: plan })
 
     for (const organization of await prisma.organization.findMany({ select: { id: true } })) {
         const plan = await prisma.billingPlan.findUniqueOrThrow({ where: { key: 'platform-pilot' } })
         const now = new Date()
         const trialEndsAt = new Date(now.getTime() + plan.trialDays * 86_400_000)
-        await prisma.organizationSubscription.upsert({ where: { organizationId: organization.id }, update: {}, create: { organizationId: organization.id, planId: plan.id, status: 'TRIALING', currentPeriodStart: now, currentPeriodEnd: trialEndsAt, trialEndsAt } })
-        await prisma.onboardingState.upsert({ where: { organizationId: organization.id }, update: {}, create: { organizationId: organization.id } })
-        await prisma.entitlement.createMany({ data: ['core.platform', 'helpdesk', 'crm', 'receptionist', 'restaurant'].map((key) => ({ organizationId: organization.id, key, enabled: true })), skipDuplicates: true })
+        await prisma.organizationSubscription.upsert({
+            where: { organizationId: organization.id },
+            update: {},
+            create: {
+                organizationId: organization.id,
+                planId: plan.id,
+                status: 'TRIALING',
+                currentPeriodStart: now,
+                currentPeriodEnd: trialEndsAt,
+                trialEndsAt,
+            },
+        })
+        await prisma.onboardingState.upsert({
+            where: { organizationId: organization.id },
+            update: {},
+            create: { organizationId: organization.id },
+        })
+        await prisma.entitlement.createMany({
+            data: ['core.platform', 'helpdesk', 'crm', 'receptionist', 'restaurant'].map((key) => ({
+                organizationId: organization.id,
+                key,
+                enabled: true,
+            })),
+            skipDuplicates: true,
+        })
         const departmentIds = new Map<string, string>()
         for (const [code, name] of departments) {
             const department = await prisma.helpdeskDepartment.upsert({
@@ -88,13 +131,14 @@ async function seed(): Promise<void> {
             departmentIds.set(code, department.id)
         }
         const ictId = departmentIds.get('ICT')
-        if (ictId) for (const name of ictCategories) {
-            await prisma.helpdeskCategory.upsert({
-                where: { departmentId_name: { departmentId: ictId, name } },
-                update: { organizationId: organization.id, slug: slug(name), isActive: true },
-                create: { organizationId: organization.id, departmentId: ictId, name, slug: slug(name) },
-            })
-        }
+        if (ictId)
+            for (const name of ictCategories) {
+                await prisma.helpdeskCategory.upsert({
+                    where: { departmentId_name: { departmentId: ictId, name } },
+                    update: { organizationId: organization.id, slug: slug(name), isActive: true },
+                    create: { organizationId: organization.id, departmentId: ictId, name, slug: slug(name) },
+                })
+            }
         for (const [priority, name, firstResponseMinutes, resolutionMinutes] of slaPolicies) {
             await prisma.helpdeskSlaPolicy.upsert({
                 where: { organizationId_priority: { organizationId: organization.id, priority } },

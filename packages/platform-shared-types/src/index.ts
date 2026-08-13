@@ -1,3 +1,34 @@
+/**
+ * The single source of truth for billing plans. Both the seed and the runtime
+ * billing module upsert these rows, so defining them twice let the two drift:
+ * the seed was granting one fewer entitlement than the runtime, and whichever
+ * ran last silently won.
+ *
+ * `monthlyPriceKobo: 0` keeps paid checkout disabled. Checkout rejects a plan
+ * priced at zero with no provider plan code, so set both together when going
+ * live.
+ */
+export const PLAN_DEFINITIONS = [
+    {
+        key: 'platform-pilot',
+        name: 'Platform Pilot',
+        monthlyPriceKobo: 0,
+        trialDays: 14,
+        limits: { maxMembers: 5, maxChannels: 1, aiMonthlyCapNgn: 10_000 },
+        entitlementKeys: ['core.platform', 'helpdesk', 'crm', 'receptionist', 'restaurant'],
+    },
+    {
+        key: 'platform-business',
+        name: 'Platform Business',
+        monthlyPriceKobo: 0,
+        trialDays: 14,
+        limits: { maxMembers: 25, maxChannels: 5, aiMonthlyCapNgn: 100_000 },
+        entitlementKeys: ['core.platform', 'helpdesk', 'crm', 'receptionist', 'restaurant'],
+    },
+] as const
+
+export type BillingPlanDefinition = (typeof PLAN_DEFINITIONS)[number]
+
 export const ROLE_NAMES = ['OWNER', 'ADMIN', 'MANAGER', 'AGENT', 'VIEWER'] as const
 
 export type RoleName = (typeof ROLE_NAMES)[number]
@@ -93,7 +124,10 @@ export interface TemplateMessagingProvider {
  * available, so it is kept off {@link TemplateMessagingProvider}.
  */
 export interface TemplateSubmittingProvider {
-    submitTemplateApproval(template: TemplateRef, category: 'UTILITY' | 'AUTHENTICATION' | 'MARKETING'): Promise<TemplateApproval>
+    submitTemplateApproval(
+        template: TemplateRef,
+        category: 'UTILITY' | 'AUTHENTICATION' | 'MARKETING'
+    ): Promise<TemplateApproval>
 }
 
 export type ConversationTurn = { role: 'user' | 'assistant' | 'system'; content: string }
@@ -104,7 +138,12 @@ export type GenerateReplyInput = {
     turns: readonly ConversationTurn[]
 }
 
-export type GeneratedReply = { text: string; model: string; provider: string; usage?: { inputTokens?: number; outputTokens?: number } }
+export type GeneratedReply = {
+    text: string
+    model: string
+    provider: string
+    usage?: { inputTokens?: number; outputTokens?: number }
+}
 
 export interface AIProvider {
     readonly name: string
