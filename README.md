@@ -1,44 +1,46 @@
-<p align="center">
-  <a href="https://builderbot.app/">
-    <picture>
-      <img src="https://builderbot.app/assets/thumbnail-vector.png" height="80">
-    </picture>
-    <h2 align="center">BuilderBot</h2>
-  </a>
-</p>
+# Nuvrenta
 
+Modular AI business platform: a multi-tenant Fastify API, a Next.js workspace UI,
+and a background worker, sharing domain modules under `packages/`.
 
+## Layout
 
-<p align="center">
-  <a aria-label="NPM version" href="https://www.npmjs.com/package/@builderbot/bot">
-    <img alt="" src="https://img.shields.io/npm/v/@builderbot/bot?color=%2300c200&label=%40bot-whatsapp">
-  </a>
-  <a aria-label="Join the community on GitHub" href="https://link.codigoencasa.com/DISCORD">
-    <img alt="" src="https://img.shields.io/discord/915193197645402142?logo=discord">
-  </a>
-</p>
+| Path                 | What it is                                                    |
+| -------------------- | ------------------------------------------------------------- |
+| `apps/api`           | Fastify HTTP API, tenant-scoped routes                        |
+| `apps/web`           | Next.js workspace UI                                          |
+| `apps/worker`        | Queue consumer, conversation orchestrator, scheduled intake   |
+| `packages/platform-*` | Shared domain modules (auth, billing, crm, providers, …)      |
+| `docs/`              | Architecture, ADRs, and phase guides                          |
 
-
-## Getting Started
-
-With this library, you can build automated conversation flows agnostic to the WhatsApp provider, set up automated responses for frequently asked questions, receive and respond to messages automatically, and track interactions with customers. Additionally, you can easily set up triggers to expand functionalities limitlessly.
+## Getting started
 
 ```
-npm create builderbot@latest
+pnpm install
+docker compose -f docker-compose.platform.yml up -d
+pnpm --filter @platform/database exec prisma migrate deploy
+pnpm --filter @platform/database db:seed
+pnpm platform:dev
 ```
 
+Copy `.env.example` to `.env` first. `packages/platform-config` defines and
+validates every supported variable.
+
+## Checks
+
+```
+pnpm platform:typecheck
+pnpm platform:lint
+pnpm platform:test
+```
 
 ## Documentation
 
-Visit [builderbot](https://builderbot.app/) to view the full documentation.
+Start at [docs/README.md](docs/README.md). The authoritative specification is
+[docs/architecture/master-plan.md](docs/architecture/master-plan.md); repository
+rules for contributors and agents are in [AGENTS.md](AGENTS.md).
 
+## Attribution
 
-## Official Course
-
-If you want to discover all the functions and features offered by the library you can take the course.
-[View Course](https://app.codigoencasa.com/courses/builderbot?refCode=LEIFER)
-
-
-## Contact Us
-- [💻 Discord](https://link.codigoencasa.com/DISCORD)
-- [👌 𝕏 (Twitter)](https://twitter.com/leifermendez)
+This repository began as a fork of [BuilderBot](https://github.com/codigoencasa/bot-whatsapp)
+(ISC). No BuilderBot code remains in the platform runtime; see `LICENSE.md`.

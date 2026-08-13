@@ -1,0 +1,49 @@
+name: Platform foundation
+
+on:
+    pull_request:
+    push:
+        branches: [builderbot]
+
+jobs:
+    verify:
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:16-alpine
+                env:
+                    POSTGRES_USER: platform
+                    POSTGRES_PASSWORD: platform
+                    POSTGRES_DB: platform
+                ports: ['5432:5432']
+                options: >-
+                    --health-cmd "pg_isready -U platform -d platform"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        steps:
+            - uses: actions/checkout@v4
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 9
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm --filter @platform/database exec prisma generate
+            - run: pnpm --filter @platform/database exec prisma migrate deploy
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+            - run: pnpm --filter @platform/database db:seed
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+            - run: pnpm platform:typecheck
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+            - run: pnpm platform:lint
+            - run: pnpm platform:test
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+                  NODE_ENV: test
+                  RUN_PLATFORM_DB_TESTS: '1'
