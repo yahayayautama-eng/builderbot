@@ -61,6 +61,7 @@ async function seed(): Promise<void> {
     for (const key of [
         'organizations.read',
         'organizations.manage',
+        'organizations.manage',
         'memberships.read',
         'memberships.manage',
         'roles.read',

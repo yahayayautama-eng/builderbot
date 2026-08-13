@@ -113,6 +113,21 @@ importers:
                 specifier: ^3.25.76
                 version: 3.25.76
 
+    apps/marketing:
+        dependencies:
+            '@swc/helpers':
+                specifier: ^0.5.15
+                version: 0.5.15
+            next:
+                specifier: ^15.5.0
+                version: 15.5.23(@opentelemetry/api@1.9.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+            react:
+                specifier: ^19.0.0
+                version: 19.2.8
+            react-dom:
+                specifier: ^19.0.0
+                version: 19.2.8(react@19.2.8)
+
     apps/web:
         dependencies:
             '@swc/helpers':
@@ -213,6 +228,9 @@ importers:
 
     packages/platform-database:
         dependencies:
+            '@platform/providers':
+                specifier: workspace:*
+                version: link:../platform-providers
             '@platform/shared-types':
                 specifier: workspace:*
                 version: link:../platform-shared-types

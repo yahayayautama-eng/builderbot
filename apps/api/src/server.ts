@@ -114,6 +114,7 @@ const organizationInputSchema = z.object({
 })
 
 const branchInputSchema = z.object({ name: z.string().trim().min(2).max(120) })
+const organizationDeleteInputSchema = z.object({ confirmSlug: z.string().trim().min(1) })
 const roleInputSchema = z.object({
     name: z.string().trim().min(2).max(64),
     permissions: z.array(z.string().regex(/^[a-z0-9_-]+\.[a-z0-9_-]+$/)).default([]),
@@ -3518,6 +3519,77 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
                 where: { id: context.organizationId },
                 select: { id: true, name: true, slug: true, createdAt: true },
             })
+        }
+    )
+
+    app.get<{ Params: { organizationId: string } }>(
+        '/api/v1/organizations/:organizationId/export',
+        { preHandler: createTenantContextMiddleware(database) },
+        async (request) => {
+            const context = requireTenant(request)
+            authorize(context, request.params.organizationId, 'organizations.manage')
+            const organizationId = context.organizationId
+            const [
+                organization,
+                memberships,
+                contacts,
+                conversations,
+                messages,
+                channelAccounts,
+                helpdeskTickets,
+                crmDeals,
+                appointments,
+                restaurantOrders,
+            ] = await Promise.all([
+                database.organization.findUniqueOrThrow({ where: { id: organizationId } }),
+                database.organizationMembership.findMany({
+                    where: { organizationId },
+                    include: { user: { select: { email: true, name: true } }, role: true },
+                }),
+                database.contact.findMany({ where: { organizationId } }),
+                database.conversation.findMany({ where: { organizationId } }),
+                database.message.findMany({ where: { organizationId } }),
+                database.channelAccount.findMany({
+                    where: { organizationId },
+                    select: { id: true, provider: true, displayName: true, isActive: true, createdAt: true },
+                }),
+                database.helpdeskTicket.findMany({ where: { organizationId } }),
+                database.crmDeal.findMany({ where: { organizationId } }),
+                database.receptionistAppointment.findMany({ where: { organizationId } }),
+                database.restaurantOrder.findMany({ where: { organizationId } }),
+            ])
+            await writeAudit(database, context, 'organization.exported', 'Organization', organizationId)
+            return {
+                exportedAt: new Date().toISOString(),
+                organization,
+                memberships,
+                contacts,
+                conversations,
+                messages,
+                channelAccounts,
+                helpdeskTickets,
+                crmDeals,
+                appointments,
+                restaurantOrders,
+            }
+        }
+    )
+
+    app.delete<{ Params: { organizationId: string }; Body: { confirmSlug: string } }>(
+        '/api/v1/organizations/:organizationId',
+        { preHandler: createTenantContextMiddleware(database) },
+        async (request, reply) => {
+            const context = requireTenant(request)
+            authorize(context, request.params.organizationId, 'organizations.manage')
+            const organization = await database.organization.findUniqueOrThrow({
+                where: { id: context.organizationId },
+            })
+            const { confirmSlug } = organizationDeleteInputSchema.parse(request.body)
+            if (confirmSlug !== organization.slug)
+                throw new TenantContextError(400, 'confirmSlug must match the organization slug to delete it')
+            await database.organization.delete({ where: { id: organization.id } })
+            console.log(`Organization deleted: ${organization.id} (${organization.slug}) by user ${context.userId}`)
+            return reply.code(204).send()
         }
     )
 
