@@ -5,19 +5,14 @@ const importPlugin = require('eslint-plugin-import')
 module.exports = tseslint.config(
     {
         ignores: [
-            'node_modules/',
-            'starters/',
-            '__test__',
-            'base-**',
-            '_test_',
-            '*.js',
-            'dist/',
-            'coverage/',
             '**/node_modules/**',
             '**/dist/**',
+            '**/.next/**',
+            'coverage/',
+            '*.js',
             '**/*.config.js',
             '**/*.cjs',
-            '**/bin/**',
+            '**/next-env.d.ts',
             'scripts/**',
         ],
     },

@@ -1,150 +1,103 @@
 # AGENTS.md
-Guide for agentic coding tools working in this repository.
 
-## Rule Files (Cursor/Copilot)
-- `.cursorrules`: not found.
-- `.cursor/rules/`: not found.
-- `.github/copilot-instructions.md`: not found.
-- `.cursor/commands/update-providers.md` exists, but it is a custom command doc, not a global rule file.
+Authoritative operating rules for any AI agent working in this repository.
+Read this file at the start of every session. The full specification lives at
+`docs/architecture/master-plan.md`; the active phase brief lives at
+`docs/phases/phase-<N>.md`. Read only the current phase brief, not all of them.
 
-## Repository Snapshot
-- Monorepo managed with `pnpm` + `lerna` (Nx cache configured in `nx.json`).
-- Workspaces: `packages/*`.
-- Main source: `packages/**/src`.
-- Build artifacts: `packages/**/dist` (Rollup output).
-- Package manager is enforced: `only-allow pnpm`.
+## Non-negotiable rules
 
-## Runtime Expectations
-- Root engines: Node `>=18`, pnpm `>=8.6.12`.
-- `CONTRIBUTING.md` recommends Node 20+.
-- CI workflows use Node `22.20.0`.
-- Safe default for agents: Node 22 + pnpm 9.
+1. **Tenant isolation is enforced in code, not by convention.** Every query
+   against a tenant-owned table goes through the tenant-scoped Prisma client
+   (`packages/database/tenantClient.ts`). Never call the raw client for tenant
+   data. Never accept `organizationId` from a request body.
+2. **The database is the source of truth.** The LLM never invents prices,
+   availability, ticket state, policy, balances, or entitlements. AI does
+   language work; application services do business truth.
+3. **No vendor SDK calls outside `packages/integrations`.** All external
+   providers sit behind the interfaces in `packages/*/providers`.
+4. **No secrets in client code.** Anything prefixed `NEXT_PUBLIC_` is public
+   forever. Server-only secrets are validated at boot by the env schema.
+5. **Every external side effect is idempotent.** Webhooks, payments, message
+   sends, ticket creation from external triggers. Use idempotency keys and a
+   processed-events table.
+6. **Every AI call has a timeout, a retry budget, and a cost ceiling.** No
+   unbounded loops. Respect the per-organisation monthly AI spend cap.
+7. **Permission checks live on the server.** Hiding a button is not a
+   permission check. Capability strings only — never `if (plan === 'premium')`.
+8. **Conversational intake is a state machine, not a prompt.** Multi-step
+   collection flows (ticket intake, booking) advance through an explicit
+   persisted state machine. The AI resolves one slot per step and returns an
+   ID from a seeded list — never free text, never the next step. See
+   `docs/architecture/master-plan.md` §103.
+9. **BuilderBot is not part of the platform runtime.** Provider webhooks
+    only verify, deduplicate, and enqueue. The worker's Conversation
+    Orchestrator owns routing and calls domain services; outbound messages use
+    the `MessagingProvider` abstraction.
+11. **WhatsApp window rules are mandatory.** Free-form replies require the
+    24-hour service window; outside it, use an approved organization template
+    or the documented fallback notification path. See master plan sections
+    96–103.
 
-## Build / Lint / Test Commands
-Run from repo root unless noted.
+## Definition of done
 
-```bash
-pnpm install
-pnpm run clean.lib
-pnpm run build
-pnpm run build:full
-pnpm run lint:check
-pnpm run lint:fix
-pnpm run format:check
-pnpm run format:write
-pnpm test
-pnpm run test:coverage
-```
+A change is not done until all of the following are true:
 
-Package-scoped commands:
+- functional requirement implemented
+- tenant scoping enforced and covered by a cross-tenant denial test
+- permission checks enforced server-side
+- input validated with Zod at the boundary
+- unit and integration tests added
+- structured logging added with request/correlation ID
+- error handling and user-visible error/loading/empty states implemented
+- migration included if the schema changed
+- documentation updated
+- `pnpm lint && pnpm typecheck && pnpm test && pnpm db:validate` all pass
 
-```bash
-pnpm --filter <package-name> build
-pnpm --filter <package-name> test
-pnpm --filter <package-name> test:coverage
-```
+## Working method
 
-Examples:
+For each task: inspect the repo, summarise current state, propose the exact
+files to add or change, implement the smallest coherent milestone, run the
+full check suite, then commit. Do not batch multiple milestones into one
+change. Do not skip tests to move faster. If the spec is ambiguous, prefer
+tenant isolation, provider replaceability, and the simplest production-ready
+pattern — then record the decision as an ADR in `docs/architecture/adr/`.
 
-```bash
-pnpm --filter @builderbot/bot build
-pnpm --filter @builderbot/manager test
-pnpm --filter @builderbot/provider-gupshup test
-```
+## Prohibited
 
-## Running A Single Test (Important)
-This repo uses both Jest and UVU.
+Premature microservices. Premature abstraction. Business logic in React
+components. Direct database access from the frontend. Raw SQL without a
+stated reason. Hard-coded organisation IDs, plan names, or provider keys.
+Duplicated prompt strings — prompts live in `packages/ai/prompts` and are
+versioned. Prompts used as an authorisation control.
 
-Jest single file:
+## Stack
 
-```bash
-pnpm --filter @builderbot/provider-gupshup exec jest __tests__/core.test.ts --runInBand
-```
+Turborepo + pnpm + TypeScript (strict). Next.js, Tailwind, shadcn/ui, React
+Hook Form, Zod, TanStack Query. Node API layer, PostgreSQL + Prisma,
+pgvector, Redis + BullMQ. Twilio (production messaging — WhatsApp via Twilio
+as Meta BSP, with SMS and voice available on the same abstraction), NVIDIA NIM
+(AI), Paystack (payments). Timestamps stored in UTC, displayed in
+`Africa/Lagos` unless the organisation overrides it.
 
-Jest single test case:
+## Messaging provider notes
 
-```bash
-pnpm --filter @builderbot/provider-gupshup exec jest __tests__/core.test.ts -t "incomingMsg"
-```
+`TwilioMessagingProvider` is the default implementation of
+`MessagingProvider`. Twilio is a Business Solution Provider sitting in front
+of Meta, so Meta's rules still apply in full — the 24-hour service window and
+the template requirement outside it are not relaxed by using Twilio.
 
-UVU single file (use directory + exact regex):
-
-```bash
-pnpm --filter @builderbot/manager exec uvu -r tsm ./__tests__ "^api\\.test\\.ts$"
-pnpm --filter @builderbot/bot exec uvu -r tsm ./__tests__/units "^state\\.test\\.ts$"
-pnpm --filter @builderbot/cli exec uvu -r tsm ./_test_ "^check\\.test\\.ts$"
-```
-
-UVU gotcha:
-- `pnpm --filter <pkg> test -- state.test.ts` may match multiple files by substring.
-- Prefer narrowed directory + anchored regex for true single-file runs.
-
-## Test Runner Map
-- Jest packages: `@builderbot/provider-baileys`, `@builderbot/provider-evolution-api`, `@builderbot/provider-facebook-messenger`, `@builderbot/provider-gupshup`, `@builderbot/provider-instagram`, `@builderbot/provider-meta`, `@builderbot/provider-sherpa`, `@builderbot/provider-twilio`, `@builderbot/provider-venom`, `@builderbot/provider-web-whatsapp`, `@builderbot/provider-wppconnect`.
-- UVU packages: `@builderbot/bot`, `@builderbot/cli`, `@builderbot/manager`, `@builderbot/contexts-dialogflow`, `@builderbot/contexts-dialogflow-cx`, `@builderbot/database-json`, `@builderbot/database-mongo`, `@builderbot/database-mysql`, `@builderbot/database-postgres`, `eslint-plugin-builderbot`.
-- No `test` script currently: `create-builderbot`, `@builderbot/provider-telegram`.
-
-## Code Style: Formatting and Imports
-Source of truth: root `eslint.config.js` and `.prettierrc.json`.
-
-- 4-space indentation.
-- Single quotes.
-- No semicolons.
-- Trailing commas: `es5`.
-- Print width: 120.
-- Import ordering is enforced:
-  - `builtin` + `external`
-  - `internal`
-  - `parent` + `sibling` + `index`
-  - blank line between groups
-  - alphabetical in each group (case-insensitive)
-
-## Code Style: Types and Modules
-- TypeScript is primary, but many packages compile with `allowJs: true`.
-- Strict mode is not universally enabled; avoid assuming strict-only constraints.
-- `any` is lint-allowed, but prefer explicit types for new code.
-- Use `import type` for type-only imports when it improves clarity.
-- Keep public exports typed in `src/index.ts`.
-- Some packages use `~/*` path aliases (notably provider-meta); only use aliases already configured in that package.
-
-## Code Style: Naming
-- Follow local package conventions; do not force one naming style repo-wide.
-- Existing file patterns include camelCase (`queueClass.ts`), kebab-case (`rate-limiter.ts`), and dotted names (`instagram.provider.ts`).
-- Class/type names: PascalCase.
-- Function/variable/method names: camelCase.
-- Constants intended as true constants: UPPER_SNAKE_CASE.
-
-## Error Handling Conventions
-- Prefer guard clauses and early returns.
-- API/HTTP layers should return explicit status codes + JSON payloads.
-- Catch errors where you can recover or attach useful context.
-- Log with contextual prefixes when practical (module/adapter/provider name).
-- Avoid empty catches unless intentionally ignoring known-safe failures.
-
-## BuilderBot Flow Conventions
-When touching flow callbacks (or `eslint-plugin-builderbot` behavior), preserve these semantics:
-
-- `return gotoFlow(...)`
-- `return endFlow(...)`
-- `return fallBack(...)`
-- `await flowDynamic(...)`
-- `await state.update(...)`
-- Do not mix `endFlow` and `flowDynamic` in the same execution context.
-
-## Testing Conventions
-- Put tests in `__tests__` (CLI package uses `_test_`).
-- Use `.test.ts` or `.spec.ts` according to local package style.
-- UVU test files should call `test.run()`.
-- Mock provider/network dependencies for unit tests.
-- Keep tests deterministic and isolated.
-
-## Agent Workflow
-1. Identify affected package(s) and runner (Jest or UVU).
-2. Edit `src/**`; avoid hand-editing generated `dist/**`.
-3. Run single-file tests first, then package-level tests.
-4. Run lint/format checks for broad or cross-package changes.
-5. Run `pnpm run build` for release-sensitive changes.
-
-## Known Gotchas
-- `CONTRIBUTING.md` references `pnpm run test.e2e`, but that script is not currently defined at root.
-- Jest and UVU coexist; verify runner before writing automation/test commands.
+- Outbound messages outside the service window resolve to a Twilio Content
+  API template referenced by `ContentSid`. The `MessageTemplate` entity stores
+  the `ContentSid`, not raw body text. Meta approval status is surfaced
+  through Twilio and must be polled, not assumed.
+- WhatsApp senders are registered through Twilio's Channels Senders API
+  against your own WhatsApp Business Account. Do not build on the shared
+  sandbox number beyond local development.
+- Webhook signature validation uses Twilio's `X-Twilio-Signature` scheme.
+  Validate before any other processing; reject unsigned requests outright.
+- Status callbacks are a separate webhook from inbound messages. Both are
+  at-least-once — dedup on `MessageSid` via `processed_events`.
+- Twilio-specific identifiers (`MessageSid`, `ContentSid`, `whatsapp:+234...`
+  address prefixes) stay inside the provider adapter. Domain code sees only
+  the neutral types in `packages/messaging`.

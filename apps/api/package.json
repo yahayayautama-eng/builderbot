@@ -1,0 +1,35 @@
+{
+    "name": "api",
+    "version": "0.1.0",
+    "private": true,
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "dependencies": {
+        "@platform/auth": "workspace:*",
+        "@platform/billing": "workspace:*",
+        "@platform/commerce": "workspace:*",
+        "@platform/config": "workspace:*",
+        "@platform/database": "workspace:*",
+        "@platform/email": "workspace:*",
+        "@platform/permissions": "workspace:*",
+        "@platform/providers": "workspace:*",
+        "@platform/crm": "workspace:*",
+        "@platform/receptionist": "workspace:*",
+        "@platform/redis": "workspace:*",
+        "@platform/shared-types": "workspace:*",
+        "fastify": "^5.4.0",
+        "zod": "^3.25.76"
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "dev": "tsx watch src/index.ts",
+        "start": "node dist/index.js",
+        "typecheck": "tsc -p tsconfig.json --noEmit",
+        "lint": "eslint src",
+        "test": "vitest run",
+        "db:create-admin": "tsx scripts/create-admin.ts"
+    },
+    "devDependencies": {
+        "tsx": "^4.19.2"
+    }
+}

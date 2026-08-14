@@ -1,0 +1,68 @@
+name: Platform foundation
+
+on:
+    pull_request:
+    push:
+        branches: [builderbot]
+
+jobs:
+    verify:
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:16-alpine
+                env:
+                    POSTGRES_USER: platform
+                    POSTGRES_PASSWORD: platform
+                    POSTGRES_DB: platform
+                ports: ['5432:5432']
+                options: >-
+                    --health-cmd "pg_isready -U platform -d platform"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+            redis:
+                image: redis:7-alpine
+                ports: ['6379:6379']
+                options: >-
+                    --health-cmd "redis-cli ping"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        steps:
+            - uses: actions/checkout@v4
+            # No `version:` here on purpose. The action errors out when a version is
+            # given alongside `packageManager` in package.json, which is what silently
+            # kept this whole job from ever running.
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm --filter @platform/database exec prisma generate
+            - run: pnpm --filter @platform/database exec prisma migrate deploy
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+            # The seed imports @platform/shared-types, which resolves to dist/, so the
+            # workspace packages have to be compiled before it can run.
+            - run: pnpm platform:build
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+            - run: pnpm --filter @platform/database db:seed
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+            - run: pnpm platform:typecheck
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+            - run: pnpm platform:lint
+            - run: pnpm platform:test
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+                  REDIS_URL: redis://localhost:6379
+                  NODE_ENV: test
+                  RUN_PLATFORM_DB_TESTS: '1'
+                  # Fake values. Outbound HTTP is mocked in these suites; these only let
+                  # provider resolution and webhook signature checks run their real paths.
+                  TWILIO_ACCOUNT_SID: ACtest00000000000000000000000000000
+                  TWILIO_AUTH_TOKEN: test-twilio-auth-token

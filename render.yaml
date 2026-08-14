@@ -1,0 +1,79 @@
+# Render blueprint for the API and the worker. The Next.js app is deployed on
+# Vercel; see docs/deployment.md.
+#
+# Both services share one env var group so a secret is set once. Values are
+# marked sync:false, meaning Render prompts for them instead of storing them here.
+
+envVarGroups:
+    - name: nuvrenta-shared
+      envVars:
+          - key: NODE_ENV
+            value: production
+          # Neon pooled connection string.
+          - key: DATABASE_URL
+            sync: false
+          - key: REDIS_URL
+            sync: false
+          # Base64 32-byte key. Losing it makes stored channel credentials unrecoverable.
+          - key: CREDENTIALS_ENCRYPTION_KEY
+            sync: false
+          - key: WEB_ORIGIN
+            sync: false
+          - key: PASSWORD_RESET_URL
+            sync: false
+          - key: TWILIO_ACCOUNT_SID
+            sync: false
+          - key: TWILIO_AUTH_TOKEN
+            sync: false
+          - key: TWILIO_WHATSAPP_FROM
+            sync: false
+          - key: TWILIO_STATUS_CALLBACK_URL
+            sync: false
+          - key: META_APP_SECRET
+            sync: false
+          - key: META_WEBHOOK_VERIFY_TOKEN
+            sync: false
+          - key: NVIDIA_NIM_API_KEY
+            sync: false
+          - key: PAYSTACK_SECRET_KEY
+            sync: false
+          - key: SMTP_HOST
+            sync: false
+          - key: SMTP_USER
+            sync: false
+          - key: SMTP_PASSWORD
+            sync: false
+          - key: EMAIL_FROM
+            sync: false
+          # Error reporting; leave unset to disable.
+          - key: SENTRY_DSN
+            sync: false
+          - key: RELEASE_VERSION
+            value: ''
+
+services:
+    - type: web
+      name: nuvrenta-api
+      runtime: node
+      plan: starter
+      # Builds api and everything it depends on. @platform/database's build runs
+      # prisma generate, so the client is generated as part of this.
+      buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=api...
+      startCommand: node apps/api/dist/index.js
+      healthCheckPath: /health
+      # Runs once per deploy, before traffic shifts. Requires a paid instance type;
+      # on the free tier, run migrations manually instead (see docs/deployment.md).
+      preDeployCommand: pnpm --filter @platform/database exec prisma migrate deploy
+      envVars:
+          - fromGroup: nuvrenta-shared
+
+    - type: worker
+      name: nuvrenta-worker
+      runtime: node
+      plan: starter
+      # No public port and no health check: this is a queue consumer, not a server.
+      # Migrations are owned by the API service so only one process applies them.
+      buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=worker...
+      startCommand: node apps/worker/dist/index.js
+      envVars:
+          - fromGroup: nuvrenta-shared

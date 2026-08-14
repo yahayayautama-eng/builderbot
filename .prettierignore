@@ -1,13 +1,8 @@
-packages/**/lib
-packages/docs/
-packages/bot-ts/
 **/.git
-**/.svn
-**/.hg
 **/node_modules
+**/dist
+**/.next
 *.mjs
 *.cjs
 *.md
 *.json
-/.nx/cache
-apps/
