@@ -31,9 +31,10 @@ jobs:
                     --health-retries 10
         steps:
             - uses: actions/checkout@v4
+            # No `version:` here on purpose. The action errors out when a version is
+            # given alongside `packageManager` in package.json, which is what silently
+            # kept this whole job from ever running.
             - uses: pnpm/action-setup@v4
-              with:
-                  version: 9
             - uses: actions/setup-node@v4
               with:
                   node-version: 22
@@ -53,5 +54,6 @@ jobs:
             - run: pnpm platform:test
               env:
                   DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+                  REDIS_URL: redis://localhost:6379
                   NODE_ENV: test
                   RUN_PLATFORM_DB_TESTS: '1'

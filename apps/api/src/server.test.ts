@@ -28,9 +28,41 @@ describe('API operational security', () => {
         await app.close()
     })
 
+    it('refuses to provision users unless a bootstrap token is configured and presented', async () => {
+        vi.stubEnv('NODE_ENV', 'test')
+        vi.stubEnv('PLATFORM_BOOTSTRAP_TOKEN', '')
+        const create = vi.fn()
+        const database = { user: { create } } as unknown as PrismaClient
+
+        const disabled = createApiApp(database)
+        const withoutToken = await disabled.inject({
+            method: 'POST',
+            url: '/api/v1/users',
+            payload: { email: 'intruder@example.test', password: 'correct horse battery staple' },
+        })
+        expect(withoutToken.statusCode).toBe(403)
+        await disabled.close()
+
+        vi.stubEnv('PLATFORM_BOOTSTRAP_TOKEN', 'bootstrap-token-for-this-unit-test')
+        const enabled = createApiApp(database)
+        const wrongToken = await enabled.inject({
+            method: 'POST',
+            url: '/api/v1/users',
+            headers: { 'x-bootstrap-token': 'not-the-configured-token-value' },
+            payload: { email: 'intruder@example.test', password: 'correct horse battery staple' },
+        })
+        expect(wrongToken.statusCode).toBe(403)
+        await enabled.close()
+
+        // The handler must never reach the database on a rejected request.
+        expect(create).not.toHaveBeenCalled()
+    })
+
     it('returns not ready when the database health check fails', async () => {
         vi.stubEnv('NODE_ENV', 'test')
-        const database = { $queryRaw: vi.fn().mockRejectedValue(new Error('database unavailable')) } as unknown as PrismaClient
+        const database = {
+            $queryRaw: vi.fn().mockRejectedValue(new Error('database unavailable')),
+        } as unknown as PrismaClient
         const app = createApiApp(database)
         const response = await app.inject({ method: 'GET', url: '/ready' })
 

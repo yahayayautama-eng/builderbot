@@ -12,7 +12,17 @@ let enabled = false
  * already depend on this package for the environment it reads.
  */
 export function initObservability(service: 'api' | 'worker', env: ServerEnv): boolean {
-    if (enabled || !env.SENTRY_DSN) return false
+    if (enabled) return false
+    if (!env.SENTRY_DSN) {
+        // Silence is the correct default locally, but in production it means every
+        // captureError call is discarded, including exhausted worker job retries.
+        // Say so at boot rather than letting failures disappear unnoticed.
+        if (env.NODE_ENV === 'production')
+            console.warn(
+                `[${service}] SENTRY_DSN is not set: error reporting is disabled and failures will not be recorded anywhere.`
+            )
+        return false
+    }
     Sentry.init({
         dsn: env.SENTRY_DSN,
         environment: env.NODE_ENV,

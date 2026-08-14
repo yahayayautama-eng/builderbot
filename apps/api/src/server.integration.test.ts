@@ -4,6 +4,11 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import { createApiApp } from './server'
 
+// Direct user provisioning is disabled unless this is set, so these fixtures opt in.
+const bootstrapToken = 'integration-suite-bootstrap-token'
+process.env.PLATFORM_BOOTSTRAP_TOKEN = bootstrapToken
+const bootstrapHeaders = { 'x-bootstrap-token': bootstrapToken }
+
 const integrationEnabled = process.env.RUN_PLATFORM_DB_TESTS === '1' && Boolean(process.env.DATABASE_URL)
 const integrationSuite = integrationEnabled ? describe : describe.skip
 
@@ -31,6 +36,7 @@ integrationSuite('API authentication and membership flow', () => {
             const ownerResponse = await app.inject({
                 method: 'POST',
                 url: '/api/v1/users',
+                headers: bootstrapHeaders,
                 payload: { email: ownerEmail, password },
             })
             expect(ownerResponse.statusCode).toBe(201)
@@ -66,6 +72,7 @@ integrationSuite('API authentication and membership flow', () => {
             const memberResponse = await app.inject({
                 method: 'POST',
                 url: '/api/v1/users',
+                headers: bootstrapHeaders,
                 payload: { email: memberEmail, password },
             })
             expect(memberResponse.statusCode).toBe(201)
@@ -291,6 +298,7 @@ integrationSuite('API authentication and membership flow', () => {
             const outsiderResponse = await app.inject({
                 method: 'POST',
                 url: '/api/v1/users',
+                headers: bootstrapHeaders,
                 payload: { email: outsiderEmail, password },
             })
             expect(outsiderResponse.statusCode).toBe(201)
@@ -343,6 +351,7 @@ integrationSuite('API authentication and membership flow', () => {
             const userResponse = await app.inject({
                 method: 'POST',
                 url: '/api/v1/users',
+                headers: bootstrapHeaders,
                 payload: { email, password },
             })
             userId = JSON.parse(userResponse.body).id

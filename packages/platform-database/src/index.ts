@@ -29,5 +29,28 @@ export async function hasOrganizationCapability(
     return flag?.enabled !== false
 }
 
+/**
+ * Memoizes capability lookups for the lifetime of one batch.
+ *
+ * Background sweeps read up to a few hundred rows that mostly belong to a handful of
+ * organizations, and an uncached check costs two queries per row. Scope one cache to a
+ * single sweep; do not hold it across sweeps, or an entitlement change stops taking effect.
+ * Caching the promise rather than the result also collapses concurrent lookups.
+ */
+export function createCapabilityCache(
+    database: PrismaClient,
+    now = new Date()
+): (organizationId: string, key: string) => Promise<boolean> {
+    const pending = new Map<string, Promise<boolean>>()
+    return (organizationId, key) => {
+        const cacheKey = `${organizationId}:${key}`
+        const existing = pending.get(cacheKey)
+        if (existing) return existing
+        const lookup = hasOrganizationCapability(database, organizationId, key, now)
+        pending.set(cacheKey, lookup)
+        return lookup
+    }
+}
+
 export type { PrismaClient }
 export * from '@prisma/client'

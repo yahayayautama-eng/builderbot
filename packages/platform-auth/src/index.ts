@@ -22,6 +22,17 @@ export async function verifyPassword(password: string, storedHash: string): Prom
     return expected.length === actual.length && timingSafeEqual(expected, actual)
 }
 
+/**
+ * Constant-time string comparison for shared secrets presented in headers.
+ * Hashes both sides first so the comparison length never varies with the input,
+ * which keeps a mismatched length from leaking through timing.
+ */
+export function timingSafeEqualString(presented: string, expected: string): boolean {
+    const presentedDigest = createHash('sha256').update(presented).digest()
+    const expectedDigest = createHash('sha256').update(expected).digest()
+    return timingSafeEqual(presentedDigest, expectedDigest)
+}
+
 export function createOpaqueToken(): string {
     return randomBytes(32).toString('base64url')
 }

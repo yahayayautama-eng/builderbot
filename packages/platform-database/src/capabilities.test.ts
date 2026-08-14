@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client'
 import { describe, expect, it, vi } from 'vitest'
 
-import { hasOrganizationCapability } from './index'
+import { createCapabilityCache, hasOrganizationCapability } from './index'
 
 describe('organization capabilities', () => {
     it('requires this tenant entitlement before applying its feature flag', async () => {
@@ -31,5 +31,29 @@ describe('organization capabilities', () => {
         } as unknown as PrismaClient
 
         await expect(hasOrganizationCapability(database, 'org-a', 'restaurant')).resolves.toBe(false)
+    })
+})
+
+describe('capability cache', () => {
+    it('reuses one lookup for repeated organization and key pairs in a sweep', async () => {
+        const findUnique = vi.fn().mockResolvedValue({ enabled: true, expiresAt: null })
+        const findMany = vi.fn().mockResolvedValue([])
+        const database = {
+            entitlement: { findUnique },
+            featureFlag: { findMany },
+        } as unknown as PrismaClient
+
+        const capability = createCapabilityCache(database)
+        const results = await Promise.all([
+            capability('org-a', 'helpdesk'),
+            capability('org-a', 'helpdesk'),
+            capability('org-a', 'helpdesk'),
+            capability('org-b', 'helpdesk'),
+        ])
+
+        expect(results).toEqual([true, true, true, true])
+        // Two distinct organizations, so two lookups, not one per caller.
+        expect(findUnique).toHaveBeenCalledTimes(2)
+        expect(findMany).toHaveBeenCalledTimes(2)
     })
 })

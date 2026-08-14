@@ -1,6 +1,6 @@
 import { hashPassword } from '@platform/auth'
-
-import { getDatabase } from '../src/index'
+import { ensureOrganizationBilling } from '@platform/billing'
+import { getDatabase } from '@platform/database'
 
 const prisma = getDatabase()
 
@@ -49,7 +49,17 @@ async function main(): Promise<void> {
         create: { userId: user.id, organizationId: organization.id, roleId: role.id, status: 'ACTIVE' },
     })
 
+    // Subscription, onboarding state, and the entitlements the capability gate reads.
+    // Without this the organization exists but every feature route answers 403.
+    await ensureOrganizationBilling(prisma, organization.id)
+
+    const entitlements = await prisma.entitlement.findMany({
+        where: { organizationId: organization.id, enabled: true },
+        select: { key: true },
+        orderBy: { key: 'asc' },
+    })
     console.log(`admin ready: ${email} / org "${organization.name}" (${organization.slug})`)
+    console.log(`entitlements: ${entitlements.map((entitlement) => entitlement.key).join(', ') || 'none'}`)
 }
 
 main()

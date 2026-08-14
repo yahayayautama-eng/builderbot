@@ -15,8 +15,14 @@ export type TenantContext = {
 
 const CAPABILITY_SEGMENTS = ['helpdesk', 'crm', 'receptionist', 'restaurant'] as const
 
+/**
+ * Matches on whole path segments rather than a substring, so a route that ends at the
+ * capability (".../crm") is gated just like one that nests under it (".../crm/leads").
+ * Substring matching silently skipped the former and left it ungated.
+ */
 export function getRouteCapability(routeUrl: string): string | undefined {
-    return CAPABILITY_SEGMENTS.find((capability) => routeUrl.includes(`/${capability}/`))
+    const segments = routeUrl.split('?')[0].split('/')
+    return CAPABILITY_SEGMENTS.find((capability) => segments.includes(capability))
 }
 
 export class TenantContextError extends Error {

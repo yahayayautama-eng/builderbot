@@ -53,6 +53,9 @@ const serverEnvSchema = z.object({
         .default('false'),
     PAYSTACK_SECRET_KEY: z.string().min(1).optional(),
     PAYSTACK_BASE_URL: z.string().url().default('https://api.paystack.co'),
+    // Direct user provisioning is disabled entirely when this is unset. There is no
+    // self-serve signup, so leaving it unset in production is the intended posture.
+    PLATFORM_BOOTSTRAP_TOKEN: z.string().min(24).optional(),
     // Error reporting is disabled entirely when SENTRY_DSN is unset.
     SENTRY_DSN: z.string().url().optional(),
     RELEASE_VERSION: z.string().trim().min(1).optional(),

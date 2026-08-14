@@ -6,11 +6,13 @@
     "types": "dist/index.d.ts",
     "dependencies": {
         "@prisma/client": "^6.15.0",
-        "@platform/auth": "workspace:*",
         "@platform/shared-types": "workspace:*",
         "@platform/providers": "workspace:*"
     },
-    "devDependencies": { "prisma": "^6.15.0", "tsx": "^4.19.2" },
+    "devDependencies": {
+        "prisma": "^6.15.0",
+        "tsx": "^4.19.2"
+    },
     "scripts": {
         "build": "prisma generate && tsc -p tsconfig.json",
         "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -19,8 +21,9 @@
         "db:generate": "prisma generate",
         "db:migrate": "prisma migrate deploy",
         "db:seed": "tsx prisma/seed.ts",
-        "db:rotate-credentials-key": "tsx scripts/rotate-credentials-key.ts",
-        "db:create-admin": "tsx scripts/create-admin.ts"
+        "db:rotate-credentials-key": "tsx scripts/rotate-credentials-key.ts"
     },
-    "prisma": { "seed": "tsx prisma/seed.ts" }
+    "prisma": {
+        "seed": "tsx prisma/seed.ts"
+    }
 }

@@ -1,4 +1,4 @@
-import { hasOrganizationCapability, type PrismaClient } from '@platform/database'
+import { createCapabilityCache, type PrismaClient } from '@platform/database'
 import { isWithinWhatsAppServiceWindow } from '@platform/providers'
 
 import { type MessagingResolver, templateRef } from './messaging'
@@ -22,9 +22,10 @@ export async function sendDueReceptionistReminders(
         },
         orderBy: { scheduledFor: 'asc' },
     })
+    const capability = createCapabilityCache(database, now)
     let sentCount = 0
     for (const reminder of reminders) {
-        if (!(await hasOrganizationCapability(database, reminder.organizationId, 'receptionist', now))) continue
+        if (!(await capability(reminder.organizationId, 'receptionist'))) continue
         const claim = await database.receptionistReminder.updateMany({
             where: { id: reminder.id, status: 'SCHEDULED' },
             data: { status: 'PROCESSING', attempts: { increment: 1 } },

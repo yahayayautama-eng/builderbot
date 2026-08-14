@@ -5,6 +5,7 @@ import {
     RESET_TOKEN_TTL_MS,
     SESSION_COOKIE,
     SESSION_TTL_MS,
+    timingSafeEqualString,
     verifyPassword,
 } from '@platform/auth'
 import {
@@ -93,6 +94,7 @@ import {
 import {
     createAuthenticatedUserMiddleware,
     createTenantContextMiddleware,
+    getHeaderValue,
     getSessionToken,
     TenantContextError,
 } from './middleware/tenant-context'
@@ -3339,7 +3341,16 @@ export function createApiApp(database: PrismaClient = getDatabase()): FastifyIns
         return reply.code(202).send({ accepted: true, processed })
     })
 
+    // Provisioning endpoint, not public signup. There is no self-serve registration,
+    // so this stays closed unless an operator sets PLATFORM_BOOTSTRAP_TOKEN.
     app.post('/api/v1/users', async (request, reply) => {
+        // Checked before any I/O so the disabled case (the production posture) costs nothing.
+        if (!env.PLATFORM_BOOTSTRAP_TOKEN) throw new TenantContextError(403, 'User provisioning is disabled')
+        if (!(await allowRateLimit(`users:create:${request.ip}`, 10, 60)))
+            throw new TenantContextError(429, 'Too many provisioning attempts')
+        const presented = getHeaderValue(request.headers, 'x-bootstrap-token') ?? ''
+        if (!timingSafeEqualString(presented, env.PLATFORM_BOOTSTRAP_TOKEN))
+            throw new TenantContextError(403, 'User provisioning is disabled')
         const input = userInputSchema.parse(request.body)
         const user = await database.user.create({
             data: {

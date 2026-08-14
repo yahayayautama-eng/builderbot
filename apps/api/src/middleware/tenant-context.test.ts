@@ -18,6 +18,16 @@ describe('tenant context', () => {
         expect(getRouteCapability('/api/v1/organizations/:organizationId/entitlements')).toBeUndefined()
     })
 
+    it('gates a route that ends at the capability segment', () => {
+        expect(getRouteCapability('/api/v1/organizations/:organizationId/crm')).toBe('crm')
+        expect(getRouteCapability('/api/v1/organizations/:organizationId/restaurant?page=2')).toBe('restaurant')
+    })
+
+    it('does not gate on a capability name embedded in a longer segment', () => {
+        expect(getRouteCapability('/api/v1/organizations/:organizationId/crm-exports')).toBeUndefined()
+        expect(getRouteCapability('/api/v1/organizations/:organizationId/helpdesk-legacy/tickets')).toBeUndefined()
+    })
+
     it('allows an active member into its own organization', async () => {
         const context = await resolveTenantContext(
             { 'x-user-id': userA, 'x-organization-id': orgA },

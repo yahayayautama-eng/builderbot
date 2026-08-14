@@ -1,4 +1,4 @@
-import { hasOrganizationCapability, type PrismaClient } from '@platform/database'
+import { createCapabilityCache, type PrismaClient } from '@platform/database'
 
 const ESCALATABLE_STATUSES = [
     'NEW',
@@ -15,9 +15,10 @@ export async function escalateOverdueHelpdeskTickets(database: PrismaClient, now
         select: { id: true, organizationId: true, status: true },
         take: 100,
     })
+    const capability = createCapabilityCache(database, now)
     let escalated = 0
     for (const ticket of tickets) {
-        if (!(await hasOrganizationCapability(database, ticket.organizationId, 'helpdesk', now))) continue
+        if (!(await capability(ticket.organizationId, 'helpdesk'))) continue
         const changed = await database.$transaction(async (transaction) => {
             const updated = await transaction.helpdeskTicket.updateMany({
                 where: { id: ticket.id, status: ticket.status },

@@ -34,3 +34,5 @@ tmp/
 .env*
 
 HANDOFF.md
+
+backups/
