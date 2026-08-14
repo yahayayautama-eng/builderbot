@@ -1,7 +1,19 @@
 import type { Metadata } from 'next'
+import { IBM_Plex_Mono, Manrope } from 'next/font/google'
 import type { ReactNode } from 'react'
 
 import './globals.css'
+
+const manrope = Manrope({
+    subsets: ['latin'],
+    weight: ['400', '500', '600', '700', '800'],
+    variable: '--font-manrope',
+})
+const ibmPlexMono = IBM_Plex_Mono({
+    subsets: ['latin'],
+    weight: ['500', '600'],
+    variable: '--font-ibm-plex-mono',
+})
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3100'
 
@@ -36,7 +48,7 @@ const organizationJsonLd = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
     return (
-        <html lang="en">
+        <html lang="en" className={`${manrope.variable} ${ibmPlexMono.variable}`}>
             <body>
                 <script
                     type="application/ld+json"

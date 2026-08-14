@@ -104,6 +104,11 @@ export default function LandingPage() {
                         <i /> Live business workflows
                     </div>
                     <div className="hero-carousel" aria-label="Businesses Nuvrenta is designed to serve">
+                        <input className="carousel-pause-input" id="pause-slides" type="checkbox" />
+                        <label className="carousel-pause" htmlFor="pause-slides">
+                            <span>Pause</span>
+                            <span>Play</span>
+                        </label>
                         {slides.map((slide) => (
                             <figure className={`marketing-slide ${slide.className}`} key={slide.label}>
                                 <img src={slide.image} alt={slide.alt} width="960" height="640" />
