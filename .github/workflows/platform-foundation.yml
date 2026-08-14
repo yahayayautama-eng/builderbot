@@ -44,6 +44,11 @@ jobs:
             - run: pnpm --filter @platform/database exec prisma migrate deploy
               env:
                   DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
+            # The seed imports @platform/shared-types, which resolves to dist/, so the
+            # workspace packages have to be compiled before it can run.
+            - run: pnpm platform:build
+              env:
+                  DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
             - run: pnpm --filter @platform/database db:seed
               env:
                   DATABASE_URL: postgresql://platform:platform@localhost:5432/platform
