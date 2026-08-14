@@ -201,9 +201,12 @@ integrationSuite('Commercial hardening billing flow', () => {
                 payload: { reference },
             })
             expect(verified.statusCode).toBe(400)
-            expect(
-                (await database.organizationSubscription.findUniqueOrThrow({ where: { organizationId } })).status
-            ).not.toBe('ACTIVE')
+            // An earlier case in this suite already activated this subscription, and
+            // rejecting a bad payment must not revoke access that was paid for. What
+            // has to hold is that the mismatched payment itself is never banked.
+            const transaction = await database.billingTransaction.findUniqueOrThrow({ where: { reference } })
+            expect(transaction.status).not.toBe('SUCCESS')
+            expect(transaction.paidAt).toBeNull()
         } finally {
             fetchMock.mockRestore()
         }
