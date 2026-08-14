@@ -1,6 +1,6 @@
 {
     "$schema": "https://turborepo.com/schema.json",
-    "globalEnv": ["DATABASE_URL"],
+    "globalEnv": ["DATABASE_URL", "REDIS_URL", "NODE_ENV", "RUN_PLATFORM_DB_TESTS", "TWILIO_AUTH_TOKEN"],
     "tasks": {
         "build": {
             "dependsOn": ["^build"],
